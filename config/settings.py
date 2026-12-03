@@ -45,7 +45,8 @@ INSTALLED_APPS = [
     'accounts',  
     'music', 
     'shop', 
-    "shop_memory.apps.ShopMemoryConfig",
+    "shop_memory.apps.ShopMemoryConfig", 
+    "music_memory.apps.MusicMemoryConfig",
 ]
 
 MIDDLEWARE = [

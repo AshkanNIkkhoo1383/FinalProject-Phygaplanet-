@@ -1,0 +1,107 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>DJ Austin | PhygaPlanet</title>
+  <link rel="stylesheet" href="{% static 'music_memory/css/dj-austin.css' %}">
+</head>
+<body>
+  <div class="music-shell"
+       id="dj-austin-app"
+       data-chat-endpoint="{% url 'music_memory:chat_message' %}"
+       data-conversation-id="{{ conversation.public_id }}">
+    <header class="topbar">
+      <a class="brand" href="/">
+        <span class="brand-mark">♫</span>
+        <span><strong>PhygaPlanet</strong><small>YOUR WORLD, SMARTER.</small></span>
+      </a>
+      <nav class="topnav" aria-label="ناوبری اصلی">
+        <a class="active" href="/music/">موسیقی</a>
+        <a href="/shop/">فروشگاه</a>
+        <a href="/accounts/profile/">پروفایل</a>
+      </nav>
+      <span class="agent-pill"><i></i> DJ AUSTIN ONLINE</span>
+    </header>
+
+    <main class="workspace">
+      <section class="chat-panel" aria-label="گفت‌وگو با دی‌جی آستین">
+        <div class="chat-heading">
+          <div>
+            <span class="eyebrow">YOUR PERSONAL MUSIC GUIDE</span>
+            <h1>بزن بریم موسیقی کشف کنیم!</h1>
+            <p>توصیف آهنگی که دنبالش هستی یا حال‌وهوای الانت رو برام بگو.</p>
+          </div>
+          <span class="sound-symbol" aria-hidden="true">♫</span>
+        </div>
+
+        <div class="conversation" id="conversation" aria-live="polite">
+          <div class="message assistant-message welcome-message">
+            <div class="message-avatar">♫</div>
+            <div class="message-bubble">
+              <span class="message-author">DJ Austin</span>
+              <p>سلام! من آستینم. 🎧 می‌تونم از روی توضیحاتت آهنگ پیدا کنم یا با توجه به حال‌وهوا و موقعیتی که توش هستی چند پیشنهاد موسیقی بدم. چی گوش کنیم؟</p>
+            </div>
+          </div>
+          {% for item in initial_messages %}
+            <div class="message {% if item.role == 'user' %}user-message{% else %}assistant-message{% endif %}">
+              {% if item.role == 'assistant' %}<div class="message-avatar">♫</div>{% endif %}
+              <div class="message-bubble">
+                <span class="message-author">{% if item.role == 'user' %}تو{% else %}DJ Austin{% endif %}</span>
+                <p>{{ item.content|linebreaksbr }}</p>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="suggestion-row" aria-label="شروع سریع">
+          <button type="button" class="suggestion-chip">یه آهنگ آروم برای شب می‌خوام</button>
+          <button type="button" class="suggestion-chip">یه موزیک پرانرژی برای ورزش</button>
+          <button type="button" class="suggestion-chip">آهنگی با پیانو و حس نوستالژی</button>
+        </div>
+
+        <form class="composer" id="chat-form">
+          {% csrf_token %}
+          <label class="sr-only" for="chat-input">پیام به DJ Austin</label>
+          <textarea id="chat-input" name="message" rows="1" maxlength="2000"
+                    placeholder="مثلاً یه آهنگ شبیه بارونِ شب، با پیانو و صدای آروم..."
+                    required></textarea>
+          <button type="submit" id="send-button" aria-label="ارسال پیام"><span>➤</span></button>
+        </form>
+        <p class="composer-note">آستین از اطلاعات آهنگ‌ها و سلیقه موسیقی ثبت‌شده استفاده می‌کنه؛ تشخیص شخصیت روان‌شناختی انجام نمی‌ده.</p>
+      </section>
+
+      <aside class="austin-sidebar">
+        <div class="character-card">
+          <div class="character-glow"></div>
+          <img src="{% static 'music_memory/images/dj-austin.webp' %}" alt="کاراکتر DJ Austin" class="austin-character">
+          <div class="character-caption">
+            <span class="character-label">MEET YOUR MUSIC GUIDE</span>
+            <h2>DJ Austin</h2>
+            <p>Discover your sound. Find your vibe.</p>
+          </div>
+          <span class="sticker-note">LET'S<br>PLAY!</span>
+        </div>
+
+        <div class="memory-card">
+          <div class="section-title">
+            <div><span class="eyebrow">HOW AUSTIN THINKS</span><h3>حافظه موسیقی آستین</h3></div>
+            <span class="memory-icon">✦</span>
+          </div>
+          <div class="memory-feature"><b>01</b><div><strong>کشف آهنگ از روی توصیف</strong><small>پیدا کردن آهنگ با حس، ساز، سبک یا جزئیاتی که یادت مونده.</small></div></div>
+          <div class="memory-feature"><b>02</b><div><strong>پیشنهاد براساس حال‌وهوا</strong><small>ترکیب حال فعلی، فعالیت و ترجیحات موسیقی تو.</small></div></div>
+          <div class="memory-feature"><b>03</b><div><strong>یادگیری سلیقه موسیقی</strong><small>استفاده از آهنگ‌های موردعلاقه و تاریخچه پخش، با کنترل کاربر.</small></div></div>
+        </div>
+
+        <div class="privacy-note"><span>🔒</span><p>ترجیحات موسیقی برای بهتر شدن پیشنهادها استفاده می‌شن؛ این سیستم ابزار تشخیص روان‌شناختی نیست.</p></div>
+      </aside>
+    </main>
+    <footer class="footer"><span>♛ PHYGAPLANET</span><span>DJ AUSTIN · MUSIC MEMORY</span><span>LESS BUT ENOUGH.</span></footer>
+  </div>
+
+  {{ initial_messages|json_script:"initial-chat-data" }}
+  <script src="{% static 'music_memory/js/dj-austin.js' %}" defer></script>
+</body>
+</html>

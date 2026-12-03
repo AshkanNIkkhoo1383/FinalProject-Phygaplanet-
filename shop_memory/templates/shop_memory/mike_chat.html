@@ -1,0 +1,116 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17131F">
+  <title>چت با مایک | PhygaPlanet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'shop_memory/mike_chat/mike-chat.css' %}">
+</head>
+<body class="mike-page">
+  <a class="skip-link" href="#chat-main">رفتن به گفت‌وگو</a>
+  <header class="mike-header">
+    <a class="brand" href="/" aria-label="PhygaPlanet صفحه اصلی">
+      <span class="brand-crown" aria-hidden="true">♛</span>
+      <span class="brand-name">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span>
+    </a>
+    <nav class="main-nav" aria-label="منوی اصلی">
+      <a href="/music/">موسیقی ♫</a>
+      <a class="active" href="/shop/products/">فروشگاه</a>
+      <a href="/accounts/profile/">پروفایل</a>
+    </nav>
+    <a class="header-shop-link" href="/shop/products/">دیدن همه کالاها <span>←</span></a>
+  </header>
+
+  <main id="chat-main" class="page-shell"
+        data-message-url="{% url 'mike_chat:message' %}"
+        data-clear-url="{% url 'mike_chat:clear' %}">
+    <section class="intro-banner" aria-labelledby="intro-title">
+      <div class="intro-copy">
+        <span class="eyebrow"><span class="eyebrow-dot"></span> MIKE · SHOPKEEPER</span>
+        <h1 id="intro-title">چی توی ذهنت داری؟<br><em>مایک پیداش می‌کنه!</em></h1>
+        <p>از آلبوم فیزیکی و پوستر تا ماگ و یادگاری‌های موسیقی؛ خواسته‌ات را بگو تا مایک چند انتخاب درست و مرتبط پیدا کند.</p>
+        <div class="intro-tags"><span>کم ولی کافی</span><span>پیشنهاد هوشمند</span><span>قیمت و موجودی واقعی</span></div>
+      </div>
+      <div class="mike-art-wrap">
+        <div class="art-spark spark-a">✦</div><div class="art-spark spark-b">★</div>
+        <img src="{% static 'shop_memory/mike_chat/mike-character.webp' %}" alt="مایک، راهنمای فروشگاه PhygaPlanet" class="mike-art">
+        <span class="mike-art-label">MIKE<br><small>THE SHOPKEEPER</small></span>
+      </div>
+      <div class="intro-stamp" aria-hidden="true">LESS<br><b>BUT</b><br>ENOUGH!</div>
+    </section>
+
+    <section class="workspace" aria-label="دستیار فروشگاه مایک">
+      <div class="chat-panel">
+        <div class="chat-topbar">
+          <div class="chat-identity">
+            <div class="mini-avatar"><img src="{% static 'shop_memory/mike_chat/mike-character.webp' %}" alt=""></div>
+            <div><strong>مایک <span class="verified-mark">✓</span></strong><small>Shopkeeper · راهنمای خرید تو</small></div>
+          </div>
+          <div class="online-state"><i></i> آماده راهنمایی</div>
+          <button class="clear-chat" type="button" data-clear-chat title="شروع گفت‌وگوی تازه">گفت‌وگوی تازه ↻</button>
+        </div>
+
+        <div class="message-list" data-message-list aria-live="polite" aria-relevant="additions">
+          <div class="message-row assistant-row">
+            <div class="bubble-avatar">M</div>
+            <div class="message-content">
+              <div class="message-meta">مایک <time>همین الان</time></div>
+              <div class="message-bubble">سلام رفیق! من مایکم، فروشگاه‌دار PhygaPlanet. 🎩<br>بگو دنبال چه یادگاری موسیقی می‌گردی؛ سعی می‌کنم به‌جای فهرست بلندبالا، چند گزینه واقعاً مناسب پیدا کنم.</div>
+            </div>
+          </div>
+          {% for item in chat_history %}
+            <div class="message-row {% if item.role == 'user' %}user-row{% else %}assistant-row{% endif %}">
+              {% if item.role != 'user' %}<div class="bubble-avatar">M</div>{% endif %}
+              <div class="message-content">
+                <div class="message-meta">{% if item.role == 'user' %}تو{% else %}مایک{% endif %}</div>
+                <div class="message-bubble">{{ item.content|linebreaksbr }}</div>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="typing-row" data-typing hidden><span></span><span></span><span></span><b>مایک داره فکر می‌کنه...</b></div>
+
+        <div class="quick-prompts" aria-label="پیشنهادهای شروع گفت‌وگو">
+          <button type="button" data-prompt="برای طرفدارهای راک چه محصولاتی داری؟">🎸 برای طرفدار راک</button>
+          <button type="button" data-prompt="یک هدیه با بودجه محدود پیشنهاد بده.">🎁 هدیه اقتصادی</button>
+          <button type="button" data-prompt="چه پوسترهایی در فروشگاه موجود است؟">🖼️ پوسترهای موجود</button>
+          <button type="button" data-prompt="یک یادگاری مرتبط با یک آلبوم خاص می‌خواهم.">💿 یادگاری آلبوم</button>
+        </div>
+
+        <form class="composer" data-chat-form>
+          {% csrf_token %}
+          <label class="visually-hidden" for="mike-message">پیام به مایک</label>
+          <textarea id="mike-message" name="message" rows="1" maxlength="2000" placeholder="مثلاً: برای طرفدار Radiohead یک هدیه خاص می‌خوام..." required data-message-input></textarea>
+          <button class="send-button" type="submit" aria-label="ارسال پیام" data-send-button><span>➤</span></button>
+        </form>
+        <p class="composer-note">مایک اطلاعات محصول، قیمت و موجودی را از فروشگاه می‌گیرد؛ پاسخ‌ها بر پایه اطلاعات ثبت‌شده هستند.</p>
+      </div>
+
+      <aside class="recommend-panel" aria-labelledby="recommend-title">
+        <div class="recommend-heading">
+          <div><span class="section-kicker">MIKE'S PICKS</span><h2 id="recommend-title">انتخاب‌های مایک</h2></div>
+          <span class="lime-star">✦</span>
+        </div>
+        <p class="recommend-intro">محصولاتی که بر اساس گفت‌وگوی فعلی به درخواستت نزدیک‌ترند، اینجا نمایش داده می‌شوند.</p>
+        <div class="recommend-empty" data-recommend-empty>
+          <div class="empty-icon">🛍️</div>
+          <strong>قفسه هنوز خالیه!</strong>
+          <p>یک درخواست برای مایک بفرست تا محصولات مرتبط را پیدا کند.</p>
+        </div>
+        <div class="recommend-list" data-recommend-list></div>
+        <div class="less-more-card"><span class="less-burst">✦</span><strong>Less, but better.</strong><p>تعداد کمتر؛ انتخاب دقیق‌تر.</p></div>
+        <a class="all-products-link" href="/shop/products/">رفتن به فروشگاه <span>←</span></a>
+      </aside>
+    </section>
+
+    <footer class="mike-footer"><span>♛ PhygaPlanet</span><span>ساخته‌شده برای انتخاب‌های بهتر <b>✦</b></span></footer>
+  </main>
+  <script src="{% static 'shop_memory/mike_chat/mike-chat.js' %}" defer></script>
+</body>
+</html>

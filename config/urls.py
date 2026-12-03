@@ -18,8 +18,6 @@ from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
 
-if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 urlpatterns = [
     # سایر مسیرهای پروژه
 
@@ -30,7 +28,19 @@ urlpatterns = [
     path(
     "accounts/",
     include("accounts.urls") 
+
 ), 
    path("shop/", include("shop.urls")), 
    path("music/", include("music.urls")),
-]
+   path(
+    "music-memory/",
+    include("music_memory.urls")
+),
+] 
+
+# نمایش فایل‌های Media در حالت توسعه
+if settings.DEBUG:
+    urlpatterns += static(
+        settings.MEDIA_URL,
+        document_root=settings.MEDIA_ROOT
+    )
