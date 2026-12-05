@@ -1,6 +1,16 @@
+{% load static %}
 {% extends 'shop_ui/base.html' %}
 {% block title %}سفارش ثبت شد | PhygaPlanet{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'orders/css/orders.css' %}">{% endblock %}
 {% block content %}
-<section class="container success-page"><div class="success-confetti" aria-hidden="true">✦　♫　✧</div><div class="success-icon" aria-hidden="true">✓</div><span class="section-kicker">THANK YOU FOR YOUR ORDER</span><h1>یک یادگاری تازه،<br><em>در راه توست!</em></h1><p>سفارش تو با موفقیت ثبت شد. جزئیات و وضعیت ارسال را می‌توانی از بخش سفارش‌های پروفایلت دنبال کنی.</p><div class="order-number">شماره سفارش <strong>{{ order_number|default:'—' }}</strong></div><div class="success-actions"><a class="button button-primary" href="{% block success_home_url %}{% url 'shop:home' %}{% endblock %}">بازگشت به فروشگاه <span>←</span></a><a class="button button-outline" href="{% block success_orders_url %}#{% endblock %}">پیگیری سفارش</a></div></section>
+<section class="container success-page">
+  <div class="success-confetti" aria-hidden="true">✦　♫　✧</div><div class="success-icon" aria-hidden="true">✓</div>
+  <span class="section-kicker">TEST PAYMENT COMPLETED</span>
+  <h1>سفارش تو <em>ثبت شد!</em></h1>
+  <p>پرداخت آزمایشی با موفقیت شبیه‌سازی شد. هیچ تراکنش بانکی یا برداشت واقعی انجام نشده است.</p>
+  <div class="order-number">شماره سفارش <strong>{{ order_number }}</strong></div>
+  <div class="test-payment-banner success-test-banner"><strong>پرداخت تستی موفق</strong><span>برای آزمایش مراحل بعدی، وضعیت سفارش در پنل مدیریت قابل تغییر است.</span></div>
+  <div class="success-actions"><a class="button button-primary" href="{% url 'shop:home' %}">بازگشت به فروشگاه <span>←</span></a><a class="button button-outline" href="{{ tracking_url }}">پیگیری سفارش</a></div>
+</section>
 <script>try { localStorage.removeItem("phygaplanet_shop_cart_v1"); } catch (e) { /* storage may be disabled */ }</script>
 {% endblock %}

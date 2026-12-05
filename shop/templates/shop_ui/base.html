@@ -9,6 +9,7 @@
   <title>{% block title %}فروشگاه | PhygaPlanet{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'shop_ui/css/shop.css' %}">
   <link rel="stylesheet" href="{% static 'shop_ui/css/shop_backend.css' %}">
+  {% block extra_css %}{% endblock %}
   {% block extra_head %}{% endblock %}
 </head>
 <body class="shop-site" data-cart-track-url="{% url 'shop:track_cart' %}">
@@ -31,6 +32,7 @@
         <a class="nav-link is-active" href="{% block shop_url %}{% url 'shop:product_list' %}{% endblock %}">فروشگاه</a>
         <a class="nav-link" href="{% block ai_url %}#{% endblock %}">دستیار هوشمند <span>✦</span></a>
         <a class="nav-link" href="{% block profile_url %}#{% endblock %}">پروفایل</a>
+        <a class="nav-link" href="{% url 'orders:my_orders' %}">سفارش‌ها</a>
       </nav>
 
       <div class="header-actions">
@@ -48,6 +50,7 @@
       <a href="{% block mobile_music_url %}#{% endblock %}">موسیقی</a>
       <a href="{% block mobile_ai_url %}#{% endblock %}">دستیار هوشمند</a>
       <a href="{% block mobile_profile_url %}#{% endblock %}">پروفایل</a>
+      <a href="{% url 'orders:my_orders' %}">سفارش‌ها</a>
     </div>
   </header>
 

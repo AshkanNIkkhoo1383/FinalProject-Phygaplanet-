@@ -218,7 +218,11 @@ class LLMConfiguration(models.Model):
 # =====================================================
 # 1. Product Memory
 # =====================================================
-
+MEMORY_LEVELS = [
+    ("frequent", "Frequent"),
+    ("normal", "Normal"),
+    ("low", "Low"),
+] 
 class ProductMemory(models.Model):
 
     class IndexStatus(models.TextChoices):
@@ -301,46 +305,46 @@ class ProductMemory(models.Model):
         ordering = ["-updated_at"]
 # Memory Management Fields
 
-MEMORY_LEVELS = [
-    ("frequent", "Frequent"),
-    ("normal", "Normal"),
-    ("low", "Low"),
-]
 
-admin_importance = models.PositiveSmallIntegerField(
-    default=3,
-    validators=[
-        MinValueValidator(1),
-        MaxValueValidator(5),
-    ]
-)
+    # ==========================================
+    # MEMORY MANAGEMENT
+    # ==========================================
 
-access_count = models.PositiveBigIntegerField(
-    default=0
-)
+    admin_importance = models.PositiveSmallIntegerField(
+        default=3,
+        validators=[
+            MinValueValidator(1),
+            MaxValueValidator(5),
+        ]
+    )
 
-last_accessed_at = models.DateTimeField(
-    null=True,
-    blank=True
-)
+    access_count = models.PositiveBigIntegerField(
+        default=0
+    )
 
-importance_score = models.PositiveSmallIntegerField(
-    default=0,
-    validators=[
-        MinValueValidator(0),
-        MaxValueValidator(100),
-    ]
-)
+    last_accessed_at = models.DateTimeField(
+        null=True,
+        blank=True
+    )
 
-memory_level = models.CharField(
-    max_length=20,
-    choices=MEMORY_LEVELS,
-    default="normal"
-)
+    importance_score = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[
+            MinValueValidator(0),
+            MaxValueValidator(100),
+        ]
+    )
 
-is_protected = models.BooleanField(
-    default=False
-)
+    memory_level = models.CharField(
+        max_length=20,
+        choices=MEMORY_LEVELS,
+        default="normal"
+    )
+
+    is_protected = models.BooleanField(
+        default=False
+    )
+
 # =====================================================
 # 2. Knowledge Document
 # =====================================================

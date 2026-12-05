@@ -1,0 +1,24 @@
+{% extends "shop_ui/base.html" %}
+{% load static %}
+{% block title %}پیگیری {{ order.order_number }} | PhygaPlanet{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'orders/css/orders.css' %}">{% endblock %}
+{% block content %}
+<section class="orders-hero orders-hero-detail"><div class="orders-container"><span class="orders-kicker">JOEY · ORDER TRACKING</span><h1>سفارش تو در <em>مسیر است.</em></h1><p>شماره سفارش: <strong>{{ order.order_number }}</strong></p></div></section>
+<section class="orders-container order-detail-layout">
+  <main class="order-detail-main">
+    <article class="order-panel"><div class="panel-heading"><div><span class="orders-kicker">ORDER STATUS</span><h2>{{ order.get_status_display }}</h2></div><span class="order-status status-{{ order.status }}">{{ order.get_status_display }}</span></div>
+      <div class="status-timeline">
+        {% for event in order.status_history.all %}<div class="timeline-item"><span class="timeline-dot"></span><div><strong>{{ event.get_to_status_display }}</strong><p>{{ event.note }}</p><small>{{ event.created_at|date:"Y/m/d - H:i" }}</small></div></div>{% endfor %}
+      </div>
+    </article>
+    <article class="order-panel"><span class="orders-kicker">YOUR ITEMS</span><h2>اقلام سفارش</h2>
+      {% for item in order.items.all %}<div class="order-line"><div><strong>{{ item.product_name }}</strong><small>{% if item.artist_name %}{{ item.artist_name }} · {% endif %}تعداد: {{ item.quantity }}</small></div><b>{{ item.line_total_display|floatformat:0 }} {{ item.display_currency }}</b></div>{% endfor %}
+    </article>
+    <article class="order-panel"><span class="orders-kicker">DELIVERY DETAILS</span><h2>اطلاعات تحویل</h2><dl class="delivery-details"><div><dt>گیرنده</dt><dd>{{ order.full_name }}</dd></div><div><dt>شماره تماس</dt><dd>{{ order.phone }}</dd></div><div><dt>شهر</dt><dd>{{ order.city }}</dd></div><div><dt>نشانی</dt><dd>{{ order.address }}</dd></div>{% if order.postal_code %}<div><dt>کد پستی</dt><dd>{{ order.postal_code }}</dd></div>{% endif %}</dl></article>
+  </main>
+  <aside class="order-summary-panel"><span class="orders-kicker">PAYMENT SUMMARY</span><h2>خلاصه پرداخت</h2><div class="summary-row"><span>جمع کالاها</span><b>{{ subtotal_display|floatformat:0 }} {{ display_currency }}</b></div><div class="summary-row"><span>هزینه ارسال</span><b>{{ shipping_display|floatformat:0 }} {{ display_currency }}</b></div><div class="summary-row"><span>تخفیف</span><b>{{ discount_display|floatformat:0 }} {{ display_currency }}</b></div><div class="summary-row summary-grand"><span>مبلغ نهایی</span><b>{{ total_display|floatformat:0 }} {{ display_currency }}</b></div>
+    {% if order.payment %}<div class="test-payment-note"><strong>پرداخت آزمایشی</strong><span>شناسه تست: {{ order.payment.transaction_reference }}</span><small>این پرداخت شبیه‌سازی شده و تراکنش بانکی واقعی نیست.</small></div>{% endif %}
+    <a class="orders-outline" href="{% url 'shop:home' %}">بازگشت به فروشگاه</a>
+  </aside>
+</section>
+{% endblock %}

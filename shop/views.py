@@ -1,4 +1,5 @@
 import json
+import uuid
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -155,8 +156,12 @@ def cart_view(request):
 @transaction.atomic
 def checkout_view(request):
     if request.method == "GET":
+        checkout_key = request.session.get("shop_checkout_key")
+        if not checkout_key:
+            checkout_key = str(uuid.uuid4())
+            request.session["shop_checkout_key"] = checkout_key
         return render(request, "shop_ui/checkout.html", {
-            "form": CheckoutForm(),
+            "form": CheckoutForm(initial={"checkout_key": checkout_key, "payment_method": "test"}),
             "checkout_submit_url": reverse("shop:checkout"),
         })
 
@@ -168,7 +173,6 @@ def checkout_view(request):
         }, status=400)
 
     try:
-        # Reload all product details from the database; never trust prices from localStorage.
         cart = build_validated_cart(form.cleaned_data["cart_payload"])
     except CartValidationError as exc:
         form.add_error(None, str(exc))
@@ -184,8 +188,6 @@ def checkout_view(request):
     }
 
     if creator is None:
-        # There is no Order model in the models supplied so far. Show a validated
-        # server-side preview, but do not pretend that an order has been created.
         return render(request, "shop_ui/checkout_review.html", {
             "buyer_data": buyer_data,
             "cart": cart,
@@ -203,7 +205,7 @@ def checkout_view(request):
         }
         for line in cart["lines"]
     ]
-    with transaction.atomic():
+    try:
         order_result = creator(
             request=request,
             buyer_data=buyer_data,
@@ -211,10 +213,25 @@ def checkout_view(request):
             subtotal_raw=cart["subtotal_raw"],
             currency_code=cart["currency_code"],
         )
-        order_number = get_order_number(order_result)
+    except Exception as exc:
+        # Expected order/stock/payment errors are shown safely; unexpected exceptions
+        # are re-raised so they remain visible in server logs during development.
+        from orders.services.checkout import OrderCreationError
+        if isinstance(exc, OrderCreationError):
+            form.add_error(None, str(exc))
+            return render(request, "shop_ui/checkout.html", {
+                "form": form,
+                "checkout_submit_url": reverse("shop:checkout"),
+            }, status=400)
+        raise
 
+    order_number = get_order_number(order_result)
+    request.session.pop("shop_checkout_key", None)
+    tracking_url = reverse("orders:track", kwargs={"tracking_token": order_result.tracking_token})
     return render(request, "shop_ui/order_success.html", {
+        "order": order_result,
         "order_number": order_number,
+        "tracking_url": tracking_url,
     })
 
 

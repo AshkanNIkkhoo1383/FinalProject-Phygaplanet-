@@ -30,12 +30,13 @@ urlpatterns = [
     include("accounts.urls") 
 
 ), 
-   path("shop/", include("shop.urls")), 
-   path("music/", include("music.urls")),
-   path(
+    path("shop/", include("shop.urls")), 
+    path("music/", include("music.urls")),
+    path(
     "music-memory/",
     include("music_memory.urls")
-),
+), 
+    path("orders/", include("orders.urls")),
 ] 
 
 # نمایش فایل‌های Media در حالت توسعه

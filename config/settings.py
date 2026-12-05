@@ -32,7 +32,8 @@ AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "accounts:profile"
 LOGOUT_REDIRECT_URL = "accounts:login" 
-STATIC_URL = "static/"
+STATIC_URL = "static/" 
+SHOP_ORDER_CREATOR = "orders.services.checkout.create_order_from_checkout"
 # Application definition
 
 INSTALLED_APPS = [
@@ -46,7 +47,8 @@ INSTALLED_APPS = [
     'music', 
     'shop', 
     "shop_memory.apps.ShopMemoryConfig", 
-    "music_memory.apps.MusicMemoryConfig",
+    "music_memory.apps.MusicMemoryConfig", 
+    "orders.apps.OrdersConfig",
 ]
 
 MIDDLEWARE = [

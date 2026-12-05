@@ -1,0 +1,24 @@
+{% extends "shop_ui/base.html" %}
+{% load static %}
+{% block title %}سفارش‌های من | PhygaPlanet{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'orders/css/orders.css' %}">{% endblock %}
+{% block content %}
+<section class="orders-hero"><div class="orders-container"><span class="orders-kicker">JOEY · YOUR PERSONAL SPACE</span><h1>سفارش‌های <em>من</em></h1><p>همه یادگاری‌هایی که از PhygaPlanet انتخاب کرده‌ای، اینجا جمع شده‌اند.</p></div></section>
+<section class="orders-container orders-section">
+  <div class="orders-heading"><div><span class="orders-kicker">ORDER HISTORY</span><h2>تاریخچه خرید</h2></div><span class="orders-count">{{ page_obj.paginator.count }} سفارش</span></div>
+  {% if page_obj.object_list %}
+    <div class="orders-list">
+      {% for order in page_obj.object_list %}
+      <article class="order-card">
+        <div class="order-card-top"><div><span class="order-muted">شماره سفارش</span><strong>{{ order.order_number }}</strong></div><span class="order-status status-{{ order.status }}">{{ order.get_status_display }}</span></div>
+        <div class="order-card-meta"><span>ثبت: {{ order.created_at|date:"Y/m/d - H:i" }}</span><span>{{ order.items.count }} ردیف کالا</span><span class="order-amount">{{ order.total_display|floatformat:0 }} {{ order.display_currency }}</span></div>
+        <div class="order-card-bottom"><span class="payment-state">پرداخت: {{ order.get_payment_status_display }}{% if order.payment.is_test %} · آزمایشی{% endif %}</span><a class="order-link" href="{% url 'orders:track' tracking_token=order.tracking_token %}">مشاهده و پیگیری <span>←</span></a></div>
+      </article>
+      {% endfor %}
+    </div>
+    {% if page_obj.has_other_pages %}<nav class="orders-pagination" aria-label="صفحه‌بندی">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">قبلی</a>{% endif %}<span>{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">بعدی</a>{% endif %}</nav>{% endif %}
+  {% else %}
+    <div class="orders-empty"><span class="empty-mark">Joey ✦</span><h3>هنوز سفارشی ثبت نکرده‌ای.</h3><p>اولین یادگاری موسیقی‌ات را از فروشگاه انتخاب کن.</p><a class="orders-primary" href="{% url 'shop:product_list' %}">رفتن به فروشگاه</a></div>
+  {% endif %}
+</section>
+{% endblock %}

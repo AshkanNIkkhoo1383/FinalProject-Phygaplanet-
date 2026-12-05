@@ -23,8 +23,7 @@ class ProductReviewForm(forms.ModelForm):
 
 
 class CheckoutForm(forms.Form):
-    """Customer details only; prices and stock are always reloaded from the database."""
-
+    """The browser sends cart IDs and quantities only; all prices are reloaded server-side."""
     full_name = forms.CharField(max_length=150, strip=True, label="نام و نام خانوادگی")
     phone = forms.CharField(max_length=20, strip=True, label="شماره موبایل")
     city = forms.CharField(max_length=120, strip=True, label="استان و شهر")
@@ -32,10 +31,11 @@ class CheckoutForm(forms.Form):
     postal_code = forms.CharField(max_length=10, required=False, strip=True, label="کد پستی")
     note = forms.CharField(max_length=500, required=False, strip=True, label="یادداشت سفارش")
     payment_method = forms.ChoiceField(
-        choices=(("online", "پرداخت آنلاین"),),
-        initial="online",
+        choices=(("test", "پرداخت آزمایشی (بدون تراکنش بانکی)"),),
+        initial="test",
         label="روش پرداخت",
     )
+    checkout_key = forms.UUIDField(widget=forms.HiddenInput(), label="شناسه یکتای تلاش خرید")
     cart_payload = forms.CharField(widget=forms.HiddenInput, label="سبد خرید")
 
     def clean_phone(self):
@@ -54,3 +54,4 @@ class CheckoutForm(forms.Form):
         if postal_code and (len(postal_code) != 10 or not postal_code.isdigit()):
             raise forms.ValidationError("کد پستی باید دقیقاً ۱۰ رقم باشد.")
         return postal_code
+
