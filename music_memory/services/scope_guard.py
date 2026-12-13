@@ -1,8 +1,10 @@
-from .mood_parser import MoodContextParser
+import re
+
+from .mood_parser import MoodContextParser, _normalize, _find_term
 
 
 class MusicScopeGuard:
-    """Conservative routing for DJ Austin; not an LLM-based classifier."""
+    """Conservative, explainable router for DJ Austin (no LLM classification)."""
 
     HUMAN_TERMS = (
         "اپراتور", "پشتیبان انسانی", "صحبت با انسان", "کارشناس", "با پشتیبانی",
@@ -10,25 +12,49 @@ class MusicScopeGuard:
         "copyright", "human support", "talk to a person", "operator",
     )
     MUSIC_TERMS = (
-        "آهنگ", "موسیقی", "ترانه", "خواننده", "گروه موسیقی", "آلبوم", "ژانر",
-        "پلی لیست", "پلی‌لیست", "ملودی", "ریتم", "موزیک", "song", "music",
-        "track", "artist", "album", "playlist", "genre", "band", "soundtrack",
+        "آهنگ", "آهنگی", "موسیقی", "ترانه", "خواننده", "گروه موسیقی", "آلبوم", "ژانر",
+        "گوش بدم", "گوش کنم", "پیشنهاد موسیقی", "پیشنهاد آهنگ",
+        "پلی لیست", "پلی‌لیست", "ملودی", "ریتم", "موزیک", "موزیکال", "گیتار", "پیانو",
+        "ویولن", "درام", "ساز", "صدای خواننده", "soundtrack", "lyrics", "song", "music",
+        "track", "artist", "album", "playlist", "genre", "band", "guitar", "piano",
+        "violin", "drums", "instrument", "soundtrack",
     )
 
     @classmethod
     def classify(cls, query):
-        text = (query or "").lower().replace("ي", "ی").replace("ك", "ک")
-        if any(term in text for term in cls.HUMAN_TERMS):
-            return {
-                "decision": "needs_human",
-                "reason": "درخواست به پشتیبانی، حق نشر یا بررسی انسانی نیاز دارد.",
-            }
+        text = _normalize(query)
+        for term in cls.HUMAN_TERMS:
+            normalized_term = _normalize(term)
+            if re.fullmatch(r"[a-z0-9 '\-]+", normalized_term):
+                matched = bool(re.search(r"(?<!\w)" + re.escape(normalized_term) + r"(?!\w)", text))
+            else:
+                matched = normalized_term in text
+            if matched:
+                from ..models import MusicHumanHandoffRequest
+                reason = (
+                    MusicHumanHandoffRequest.Reason.RIGHTS
+                    if any(item in text for item in ("حق نشر", "کپی رایت", "copyright"))
+                    else MusicHumanHandoffRequest.Reason.TECHNICAL
+                    if any(item in text for item in ("مشکل", "خطا", "پخش نمی", "دانلود نمی"))
+                    else MusicHumanHandoffRequest.Reason.NEEDS_HUMAN
+                )
+                return {
+                    "decision": "needs_human",
+                    "reason_code": reason,
+                    "reason": "درخواست به پشتیبانی یا بررسی انسانی نیاز دارد.",
+                }
+
         mood_context = MoodContextParser.parse(text)
-        has_music_term = any(term in text for term in cls.MUSIC_TERMS)
+        has_music_term = any(_find_term(text, term) >= 0 for term in cls.MUSIC_TERMS)
         has_context = bool(mood_context.get("mood") or mood_context.get("activity"))
         if has_music_term or has_context:
-            return {"decision": "in_scope", "reason": "درخواست مرتبط با موسیقی است."}
+            return {
+                "decision": "in_scope",
+                "reason_code": None,
+                "reason": "درخواست مرتبط با موسیقی است.",
+            }
         return {
             "decision": "out_of_scope",
+            "reason_code": None,
             "reason": "DJ Austin برای کشف موسیقی و پیشنهاد آهنگ طراحی شده است.",
         }

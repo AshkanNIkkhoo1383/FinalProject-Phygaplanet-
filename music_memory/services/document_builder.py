@@ -1,31 +1,54 @@
 import hashlib
+import re
+import unicodedata
+
+
+def normalize_text(value):
+    """Normalize common Persian/Arabic variants and whitespace for indexing."""
+    text = unicodedata.normalize("NFKC", str(value or ""))
+    text = text.replace("ي", "ی").replace("ك", "ک").replace("ۀ", "هٔ")
+    text = text.replace("\u200c", " ").replace("\u200f", "").replace("\u200e", "")
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _names(manager):
+    # Use .all() so Django's prefetch_related cache can be reused.
+    return [getattr(item, "name", str(item)) for item in manager.all()]
 
 
 def build_song_document(song):
-    """Create one searchable text document from the structured Song model."""
-    artists = ", ".join(song.artists.values_list("name", flat=True))
-    genres = ", ".join(song.genres.values_list("name", flat=True))
-    album = song.album.title if song.album_id else ""
-    lines = [
-        f"Title: {song.title}",
-        f"Artists: {artists}",
-        f"Album: {album}",
-        f"Genres: {genres}",
-        f"Description: {song.description}",
-        f"AI summary: {song.ai_summary}",
-        f"Keywords: {', '.join(song.search_keywords or [])}",
-        f"Mood tags: {', '.join(song.mood_tags or [])}",
-        f"Activity tags: {', '.join(song.activity_tags or [])}",
-        f"Tempo BPM: {song.tempo_bpm or ''}",
-        f"Energy: {song.energy if song.energy is not None else ''}",
-        f"Danceability: {song.danceability if song.danceability is not None else ''}",
-        f"Valence: {song.valence if song.valence is not None else ''}",
-        f"Acousticness: {song.acousticness if song.acousticness is not None else ''}",
-        f"Instrumentalness: {song.instrumentalness if song.instrumentalness is not None else ''}",
-        f"Language: {song.language_code}",
+    """Build a stable, searchable passage from the structured Song model."""
+    artists = ", ".join(_names(song.artists))
+    genres = ", ".join(_names(song.genres))
+    album = song.album.title if song.album_id and song.album else ""
+    fields = [
+        ("Title", song.title),
+        ("Artists", artists),
+        ("Album", album),
+        ("Genres", genres),
+        ("Description", song.description),
+        ("AI summary", song.ai_summary),
+        ("Keywords", ", ".join(song.search_keywords or [])),
+        ("Mood tags", ", ".join(song.mood_tags or [])),
+        ("Activity tags", ", ".join(song.activity_tags or [])),
+        ("Tempo BPM", song.tempo_bpm),
+        ("Energy", song.energy),
+        ("Danceability", song.danceability),
+        ("Valence", song.valence),
+        ("Acousticness", song.acousticness),
+        ("Instrumentalness", song.instrumentalness),
+        ("Language", song.language_code),
+        ("Release date", song.release_date),
     ]
-    return "\n".join(line for line in lines if line.split(":", 1)[-1].strip())
+    lines = []
+    for label, value in fields:
+        if value is None:
+            continue
+        cleaned = normalize_text(value)
+        if cleaned:
+            lines.append(f"{label}: {cleaned}")
+    return "\n".join(lines)
 
 
 def text_hash(text):
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+    return hashlib.sha256(normalize_text(text).encode("utf-8")).hexdigest()

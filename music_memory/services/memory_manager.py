@@ -1,39 +1,46 @@
+from django.conf import settings
+from django.db.models import F
+from django.utils import timezone
+
 from ..models import MusicKnowledgeDocument, MusicSongMemory
 from .indexing import MusicIndexingService
 
 
 class MusicMemoryManager:
-    """High-level operations for indexing and maintaining DJ Austin memory."""
+    """High-level indexing and memory-maintenance operations for DJ Austin."""
 
     @staticmethod
     def index_song(song_id, force=False):
         return MusicIndexingService.index_song(song_id, force=force)
 
     @staticmethod
-    def index_all_published_songs(force=False):
-        return MusicIndexingService.index_published_songs(force=force)
+    def index_all_published_songs(force=False, batch_size=None):
+        return MusicIndexingService.index_published_songs(force=force, batch_size=batch_size)
 
     @staticmethod
     def index_published_knowledge(force=False):
         results = []
         documents = MusicKnowledgeDocument.objects.filter(
             status=MusicKnowledgeDocument.Status.PUBLISHED
-        )
-        for document in documents:
+        ).order_by("pk")
+        for document in documents.iterator(chunk_size=100):
             chunks = MusicIndexingService.index_knowledge_document(document, force=force)
             results.append({"document_id": document.pk, "chunks": len(chunks)})
         return results
 
     @staticmethod
     def rebalance_song_memory_levels():
-        """Classify indexed memories by access; never deletes Song records."""
+        """Assign lightweight frequency tiers; never deletes Song records."""
         memories = list(
-            MusicSongMemory.objects.filter(is_protected=False)
-            .order_by("-access_count", "-last_accessed_at")
+            MusicSongMemory.objects.filter(
+                index_status=MusicSongMemory.IndexStatus.READY,
+                is_protected=False,
+            ).order_by("-access_count", "-last_accessed_at", "pk")
         )
         total = len(memories)
+        now = timezone.now()
         for index, memory in enumerate(memories):
-            percentile = (index / max(total, 1))
+            percentile = index / max(total, 1)
             if memory.access_count <= 0:
                 memory.memory_level = MusicSongMemory.MemoryLevel.LOW
                 memory.importance_score = 10
@@ -46,8 +53,12 @@ class MusicMemoryManager:
             else:
                 memory.memory_level = MusicSongMemory.MemoryLevel.LOW
                 memory.importance_score = 25
+            memory.updated_at = now
+
         if memories:
             MusicSongMemory.objects.bulk_update(
-                memories, ["memory_level", "importance_score"]
+                memories,
+                ["memory_level", "importance_score", "updated_at"],
+                batch_size=max(1, int(getattr(settings, "MUSIC_MEMORY_DB_BATCH_SIZE", 200))),
             )
         return {"updated": total}

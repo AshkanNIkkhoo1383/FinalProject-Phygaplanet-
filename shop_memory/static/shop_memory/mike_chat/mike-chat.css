@@ -156,3 +156,79 @@ button:focus-visible, a:focus-visible, textarea:focus-visible { outline: 3px sol
   .recommend-list { grid-template-columns: 1fr; }
   .mike-footer { font-size: 8px; }
 }
+
+/* Accessibility, async states and resilient component behavior */
+.typing-row[hidden],
+.chat-status[hidden],
+.recommend-empty[hidden] {
+  display: none !important;
+}
+
+.chat-status {
+  margin: 0 17px 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #FFFCF7;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.chat-status[data-kind="error"] {
+  border-color: #F3B9C9;
+  background: #FFF0F4;
+  color: #8F194D;
+}
+
+.chat-status[data-kind="success"] {
+  border-color: #CFE69A;
+  background: var(--lime-soft);
+  color: #526B18;
+}
+
+.send-button:disabled,
+.clear-chat:disabled,
+.quick-prompts button:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.message-list[aria-busy="true"] {
+  cursor: progress;
+}
+
+.product-card:focus-within,
+.quick-prompts button:focus-visible,
+.clear-chat:focus-visible,
+.send-button:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 3px;
+}
+
+.product-summary {
+  overflow-wrap: anywhere;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 650px) {
+  .clear-chat,
+  .send-button,
+  .quick-prompts button {
+    min-height: 42px;
+  }
+  .chat-status {
+    margin-right: 10px;
+    margin-left: 10px;
+  }
+}

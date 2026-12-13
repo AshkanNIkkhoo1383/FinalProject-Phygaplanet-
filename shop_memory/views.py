@@ -1,60 +1,151 @@
+"""HTTP endpoints for the Mike shop assistant UI."""
+
 import json
 import logging
 
+from django.core.exceptions import RequestDataTooBig
 from django.http import JsonResponse
 from django.shortcuts import render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from shop_memory.rag.mike import MikeRAG
+
 from .services import product_cards_for_ids
 
 logger = logging.getLogger(__name__)
+
 SESSION_HISTORY_KEY = "phygaplanet_mike_history"
 MAX_STORED_MESSAGES = 12
+MAX_USER_MESSAGE_LENGTH = 2000
+MAX_ASSISTANT_HISTORY_LENGTH = 4000
+MAX_REQUEST_BODY_BYTES = 16 * 1024
+VALID_ROLES = {"user", "assistant"}
+VALID_STATUSES = {
+    "answered",
+    "human_handoff",
+    "temporarily_unavailable",
+    "invalid_request",
+    "out_of_scope",
+    "needs_human",
+}
 
 
+def _safe_history(raw_history):
+    """Return a bounded, role-validated history safe to pass into MikeRAG."""
+    if not isinstance(raw_history, list):
+        return []
+
+    cleaned = []
+    for item in raw_history:
+        if not isinstance(item, dict):
+            continue
+        role = item.get("role")
+        content = item.get("content")
+        if role not in VALID_ROLES or not isinstance(content, str):
+            continue
+        content = content.strip()
+        if not content:
+            continue
+        limit = MAX_USER_MESSAGE_LENGTH if role == "user" else MAX_ASSISTANT_HISTORY_LENGTH
+        cleaned.append({"role": role, "content": content[:limit]})
+
+    return cleaned[-MAX_STORED_MESSAGES:]
+
+
+def _json_error(status, answer, http_status):
+    return JsonResponse(
+        {"status": status, "answer": answer, "products": []},
+        status=http_status,
+    )
+
+
+@require_GET
+@never_cache
 def chat_page(request):
-    history = request.session.get(SESSION_HISTORY_KEY, [])
-    if not isinstance(history, list):
-        history = []
+    history = _safe_history(request.session.get(SESSION_HISTORY_KEY, []))
     return render(request, "shop_memory/mike_chat.html", {
-        "chat_history": history[-MAX_STORED_MESSAGES:],
+        "chat_history": history,
     })
 
 
 @require_POST
+@never_cache
 def send_message(request):
+    # Reject unexpected content types before parsing JSON.
+    content_type = (request.content_type or "").lower()
+    if content_type != "application/json" and not content_type.endswith("+json"):
+        return _json_error(
+            "invalid_request",
+            "نوع درخواست نامعتبر است. لطفاً دوباره تلاش کن.",
+            415,
+        )
+
+    declared_length = request.META.get("CONTENT_LENGTH")
+    if declared_length:
+        try:
+            if int(declared_length) > MAX_REQUEST_BODY_BYTES:
+                return _json_error(
+                    "invalid_request",
+                    "اندازه درخواست بیش از حد مجاز است.",
+                    413,
+                )
+        except (TypeError, ValueError):
+            return _json_error("invalid_request", "طول درخواست نامعتبر است.", 400)
+
     try:
-        payload = json.loads(request.body.decode("utf-8"))
+        body = request.body
+    except RequestDataTooBig:
+        return _json_error(
+            "invalid_request",
+            "اندازه درخواست بیش از حد مجاز است.",
+            413,
+        )
+    if len(body) > MAX_REQUEST_BODY_BYTES:
+        return _json_error(
+            "invalid_request",
+            "اندازه درخواست بیش از حد مجاز است.",
+            413,
+        )
+
+    try:
+        payload = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
-        return JsonResponse({
-            "status": "invalid_request",
-            "answer": "درخواست نامعتبر است. لطفاً دوباره تلاش کن.",
-        }, status=400)
+        return _json_error(
+            "invalid_request",
+            "درخواست نامعتبر است. لطفاً دوباره تلاش کن.",
+            400,
+        )
 
-    query = payload.get("message", "") if isinstance(payload, dict) else ""
+    if not isinstance(payload, dict):
+        return _json_error("invalid_request", "ساختار درخواست نامعتبر است.", 400)
+
+    query = payload.get("message", "")
     if not isinstance(query, str):
-        query = ""
-    query = query.strip()
+        return _json_error(
+            "invalid_request",
+            "متن پیام باید رشته متنی باشد.",
+            400,
+        )
 
+    query = query.strip()
     if not query:
-        return JsonResponse({
-            "status": "invalid_request",
-            "answer": "اول پیامت را بنویس تا مایک راهنمایی‌ات کند.",
-        }, status=400)
-    if len(query) > 2000:
-        return JsonResponse({
-            "status": "invalid_request",
-            "answer": "پیام خیلی طولانی است. لطفاً آن را کوتاه‌تر کن.",
-        }, status=400)
+        return _json_error(
+            "invalid_request",
+            "اول پیامت را بنویس تا مایک راهنمایی‌ات کند.",
+            400,
+        )
+    if len(query) > MAX_USER_MESSAGE_LENGTH:
+        return _json_error(
+            "invalid_request",
+            "پیام خیلی طولانی است. لطفاً آن را کوتاه‌تر کن.",
+            400,
+        )
 
     if request.session.session_key is None:
         request.session.create()
 
-    history = request.session.get(SESSION_HISTORY_KEY, [])
-    if not isinstance(history, list):
-        history = []
-    # Only pass prior turns. MikeRAG will use the last four safe messages.
+    history = _safe_history(request.session.get(SESSION_HISTORY_KEY, []))
     prior_history = history[-8:]
 
     try:
@@ -66,47 +157,71 @@ def send_message(request):
         )
     except Exception:
         logger.exception("Unexpected error in Mike chat endpoint")
-        return JsonResponse({
-            "status": "temporarily_unavailable",
-            "answer": "الان نتونستم پاسخ را آماده کنم. لطفاً چند لحظه بعد دوباره امتحان کن.",
-            "products": [],
-        }, status=503)
+        return _json_error(
+            "temporarily_unavailable",
+            "الان نتونستم پاسخ را آماده کنم. لطفاً چند لحظه بعد دوباره امتحان کن.",
+            503,
+        )
 
     if not isinstance(result, dict):
-        result = {
-            "status": "temporarily_unavailable",
-            "answer": "پاسخ مایک در قالب قابل‌استفاده دریافت نشد. لطفاً دوباره تلاش کن.",
-            "product_ids": [],
-        }
+        logger.error("MikeRAG returned a non-dictionary result")
+        return _json_error(
+            "temporarily_unavailable",
+            "پاسخ مایک در قالب قابل‌استفاده دریافت نشد. لطفاً دوباره تلاش کن.",
+            503,
+        )
 
-    answer = str(result.get("answer") or "")
     status = result.get("status", "answered")
+    if not isinstance(status, str) or status not in VALID_STATUSES:
+        logger.warning("MikeRAG returned an unknown status: %r", status)
+        status = "temporarily_unavailable"
+
+    raw_answer = result.get("answer")
+    answer = raw_answer.strip() if isinstance(raw_answer, str) else ""
+    if not answer:
+        answer = "در حال حاضر پاسخ مناسبی دریافت نکردم. لطفاً دوباره تلاش کن."
+
     product_cards = []
     if status == "answered":
+        product_ids = result.get("product_ids", [])
         try:
-            product_cards = product_cards_for_ids(result.get("product_ids", []), request=request)
+            product_cards = product_cards_for_ids(product_ids, request=request)
         except Exception:
-            # The answer remains useful even if a product card cannot be rendered.
+            # Keep the text answer available if the optional card rendering fails.
             logger.exception("Could not build Mike recommendation cards")
+            product_cards = []
 
-    history.extend([
-        {"role": "user", "content": query[:2000]},
-        {"role": "assistant", "content": answer[:4000]},
-    ])
-    request.session[SESSION_HISTORY_KEY] = history[-MAX_STORED_MESSAGES:]
-    request.session.modified = True
+    # Do not persist transient infrastructure errors as part of the conversation.
+    if status not in {"temporarily_unavailable", "invalid_request"}:
+        history.extend([
+            {"role": "user", "content": query[:MAX_USER_MESSAGE_LENGTH]},
+            {"role": "assistant", "content": answer[:MAX_ASSISTANT_HISTORY_LENGTH]},
+        ])
+        request.session[SESSION_HISTORY_KEY] = _safe_history(history)
+        request.session.modified = True
+
+    handoff_id = result.get("handoff_id")
+    if handoff_id is not None:
+        handoff_id = str(handoff_id)
+
+    try:
+        retrieved_count = int(result.get("retrieved_product_count", len(product_cards)))
+        retrieved_count = max(0, retrieved_count)
+    except (TypeError, ValueError, OverflowError):
+        retrieved_count = len(product_cards)
 
     return JsonResponse({
         "status": status,
-        "answer": answer,
+        "answer": answer[:MAX_ASSISTANT_HISTORY_LENGTH],
         "products": product_cards,
-        "handoff_id": result.get("handoff_id"),
+        "handoff_id": handoff_id,
         "handoff_status": result.get("handoff_status"),
-        "retrieved_product_count": result.get("retrieved_product_count", len(product_cards)),
+        "retrieved_product_count": retrieved_count,
     })
 
 
 @require_POST
+@never_cache
 def clear_chat(request):
     request.session.pop(SESSION_HISTORY_KEY, None)
     request.session.modified = True

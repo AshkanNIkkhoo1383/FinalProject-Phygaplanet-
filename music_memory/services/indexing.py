@@ -1,4 +1,8 @@
 import re
+from itertools import islice
+
+from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from music.models import Song
@@ -8,69 +12,159 @@ from .embeddings import EmbeddingService
 
 
 class MusicIndexingService:
-    """Build and refresh semantic memories for songs and curated documents."""
+    """Idempotent, batch-aware indexing for songs and curated music knowledge."""
+
+    @staticmethod
+    def _song_batch(queryset, batch_size):
+        iterator = queryset.iterator(chunk_size=batch_size)
+        while True:
+            batch = list(islice(iterator, batch_size))
+            if not batch:
+                break
+            yield batch
+
+    @classmethod
+    def _index_song_batch(cls, songs, force=False):
+        if not songs:
+            return {"indexed": 0, "skipped": 0, "failed": 0}
+
+        song_ids = [song.pk for song in songs]
+        existing = {
+            item.song_id: item
+            for item in MusicSongMemory.objects.filter(song_id__in=song_ids)
+        }
+        current_model = EmbeddingService.model_name()
+        pending = []
+        skipped = 0
+
+        for song in songs:
+            document = build_song_document(song)
+            digest = text_hash(document)
+            memory = existing.get(song.pk)
+            if memory and not force and (
+                memory.content_hash == digest
+                and memory.embedding_model == current_model
+                and memory.embedding
+                and memory.index_status == MusicSongMemory.IndexStatus.READY
+            ):
+                skipped += 1
+                continue
+            pending.append({"song": song, "document": document, "digest": digest, "memory": memory})
+
+        if not pending:
+            return {"indexed": 0, "skipped": skipped, "failed": 0}
+
+        # Create missing one-to-one memory rows before embedding.
+        for item in pending:
+            if item["memory"] is None:
+                item["memory"], _ = MusicSongMemory.objects.get_or_create(song=item["song"])
+
+        now = timezone.now()
+        for item in pending:
+            song = item["song"]
+            memory = item["memory"]
+            memory.index_status = MusicSongMemory.IndexStatus.PENDING
+            memory.searchable_text = item["document"]
+            memory.summary = song.ai_summary or (song.description or "")[:700]
+            memory.keywords = song.search_keywords or []
+            memory.extracted_features = {
+                "genres": [obj.name for obj in song.genres.all()],
+                "mood_tags": song.mood_tags or [],
+                "activity_tags": song.activity_tags or [],
+                "energy": float(song.energy) if song.energy is not None else None,
+                "valence": float(song.valence) if song.valence is not None else None,
+                "tempo_bpm": float(song.tempo_bpm) if song.tempo_bpm is not None else None,
+                "danceability": float(song.danceability) if song.danceability is not None else None,
+                "acousticness": float(song.acousticness) if song.acousticness is not None else None,
+                "instrumentalness": float(song.instrumentalness) if song.instrumentalness is not None else None,
+            }
+            memory.updated_at = now
+        MusicSongMemory.objects.bulk_update(
+            [item["memory"] for item in pending],
+            ["index_status", "searchable_text", "summary", "keywords", "extracted_features", "updated_at"],
+        )
+
+        try:
+            vectors = EmbeddingService.encode_documents([item["document"] for item in pending])
+        except Exception:
+            failed_at = timezone.now()
+            for item in pending:
+                item["memory"].index_status = MusicSongMemory.IndexStatus.FAILED
+                item["memory"].updated_at = failed_at
+            MusicSongMemory.objects.bulk_update(
+                [item["memory"] for item in pending], ["index_status", "updated_at"]
+            )
+            raise
+
+        now = timezone.now()
+        memories = []
+        for item, vector in zip(pending, vectors):
+            song = item["song"]
+            memory = item["memory"]
+            memory.searchable_text = item["document"]
+            memory.summary = song.ai_summary or (song.description or "")[:700]
+            memory.keywords = song.search_keywords or []
+            memory.extracted_features = {
+                "genres": [obj.name for obj in song.genres.all()],
+                "mood_tags": song.mood_tags or [],
+                "activity_tags": song.activity_tags or [],
+                "energy": float(song.energy) if song.energy is not None else None,
+                "valence": float(song.valence) if song.valence is not None else None,
+                "tempo_bpm": float(song.tempo_bpm) if song.tempo_bpm is not None else None,
+                "danceability": float(song.danceability) if song.danceability is not None else None,
+                "acousticness": float(song.acousticness) if song.acousticness is not None else None,
+                "instrumentalness": float(song.instrumentalness) if song.instrumentalness is not None else None,
+            }
+            memory.embedding = vector
+            memory.embedding_model = current_model
+            memory.content_hash = item["digest"]
+            memory.index_status = MusicSongMemory.IndexStatus.READY
+            memory.indexed_at = now
+            memory.updated_at = now
+            memories.append(memory)
+
+        MusicSongMemory.objects.bulk_update(
+            memories,
+            [
+                "searchable_text", "summary", "keywords", "extracted_features",
+                "embedding", "embedding_model", "content_hash", "index_status",
+                "indexed_at", "updated_at",
+            ],
+            batch_size=max(1, int(getattr(settings, "MUSIC_MEMORY_DB_BATCH_SIZE", 200))),
+        )
+        return {"indexed": len(memories), "skipped": skipped, "failed": 0}
 
     @classmethod
     def index_song(cls, song_or_id, force=False):
         song = song_or_id if isinstance(song_or_id, Song) else Song.objects.get(pk=song_or_id)
-        document = build_song_document(song)
-        digest = text_hash(document)
-        memory, _ = MusicSongMemory.objects.get_or_create(song=song)
-        if (
-            not force
-            and memory.content_hash == digest
-            and memory.embedding
-            and memory.index_status == MusicSongMemory.IndexStatus.READY
-        ):
-            return memory
-
-        memory.index_status = MusicSongMemory.IndexStatus.PENDING
-        memory.searchable_text = document
-        memory.summary = song.ai_summary or song.description[:700]
-        memory.keywords = song.search_keywords or []
-        memory.extracted_features = {
-            "genres": list(song.genres.values_list("name", flat=True)),
-            "mood_tags": song.mood_tags or [],
-            "activity_tags": song.activity_tags or [],
-            "energy": float(song.energy) if song.energy is not None else None,
-            "valence": float(song.valence) if song.valence is not None else None,
-            "tempo_bpm": float(song.tempo_bpm) if song.tempo_bpm is not None else None,
-        }
-        memory.save()
-        try:
-            vector = EmbeddingService.encode_document(document)
-        except Exception:
-            memory.index_status = MusicSongMemory.IndexStatus.FAILED
-            memory.save(update_fields=["index_status", "updated_at"])
-            raise
-        memory.embedding = vector
-        memory.embedding_model = EmbeddingService.model_name()
-        memory.content_hash = digest
-        memory.index_status = MusicSongMemory.IndexStatus.READY
-        memory.indexed_at = timezone.now()
-        memory.save()
-        return memory
+        result = cls._index_song_batch([song], force=force)
+        return MusicSongMemory.objects.get(song_id=song.pk)
 
     @classmethod
-    def index_published_songs(cls, force=False):
-        songs = Song.objects.filter(status=Song.Status.PUBLISHED).prefetch_related(
-            "artists", "genres"
-        ).select_related("album")
-        indexed = 0
-        skipped = 0
-        for song in songs:
-            before = MusicSongMemory.objects.filter(song=song).values_list(
-                "content_hash", flat=True
-            ).first()
-            memory = cls.index_song(song, force=force)
-            if before == memory.content_hash and not force:
-                skipped += 1
-            else:
-                indexed += 1
-        return {"indexed": indexed, "skipped": skipped}
+    def index_published_songs(cls, force=False, batch_size=None):
+        batch_size = max(
+            1,
+            int(batch_size or getattr(settings, "MUSIC_MEMORY_INDEX_BATCH_SIZE", 32)),
+        )
+        queryset = Song.objects.filter(status=Song.Status.PUBLISHED).select_related(
+            "album"
+        ).prefetch_related("artists", "genres").order_by("pk")
+        totals = {"indexed": 0, "skipped": 0, "failed": 0}
+        for batch in cls._song_batch(queryset, batch_size):
+            result = cls._index_song_batch(batch, force=force)
+            for key in totals:
+                totals[key] += result[key]
+        totals["total"] = totals["indexed"] + totals["skipped"] + totals["failed"]
+        return totals
 
     @staticmethod
     def split_text(text, chunk_size=850, overlap=120):
+        chunk_size = int(chunk_size)
+        overlap = int(overlap)
+        if chunk_size < 1:
+            raise ValueError("chunk_size must be greater than zero.")
+        if overlap < 0 or overlap >= chunk_size:
+            raise ValueError("overlap must be >= 0 and smaller than chunk_size.")
         text = re.sub(r"\s+", " ", text or "").strip()
         if not text:
             return []
@@ -82,35 +176,69 @@ class MusicIndexingService:
                 boundary = text.rfind(" ", start, end)
                 if boundary > start + chunk_size // 2:
                     end = boundary
-            chunks.append(text[start:end].strip())
+            chunk = text[start:end].strip()
+            if chunk:
+                chunks.append(chunk)
             if end >= len(text):
                 break
-            start = max(end - overlap, start + 1)
-        return [chunk for chunk in chunks if chunk]
+            next_start = end - overlap
+            start = max(next_start, start + 1)
+        return chunks
 
     @classmethod
     def index_knowledge_document(cls, document_or_id, force=False):
         document = (
-            document_or_id if isinstance(document_or_id, MusicKnowledgeDocument)
+            document_or_id
+            if isinstance(document_or_id, MusicKnowledgeDocument)
             else MusicKnowledgeDocument.objects.get(pk=document_or_id)
         )
+        if document.status != MusicKnowledgeDocument.Status.PUBLISHED:
+            # Keep archived/draft material out of retrieval.
+            document.chunks.all().delete()
+            return []
+
         text = document.get_rag_text()
-        parts = cls.split_text(text)
-        existing = list(document.chunks.all())
-        if existing and not force:
-            old_content = [item.content for item in existing]
-            if old_content == parts and all(item.is_embedded for item in existing):
-                return existing
-        document.chunks.all().delete()
-        chunks = []
-        for index, content in enumerate(parts):
-            vector = EmbeddingService.encode_document(content)
-            chunks.append(MusicKnowledgeChunk(
+        parts = cls.split_text(
+            text,
+            chunk_size=getattr(settings, "MUSIC_MEMORY_CHUNK_SIZE", 850),
+            overlap=getattr(settings, "MUSIC_MEMORY_CHUNK_OVERLAP", 120),
+        )
+        current_model = EmbeddingService.model_name()
+        existing = list(document.chunks.all().order_by("chunk_index"))
+        if (
+            existing
+            and not force
+            and [item.content for item in existing] == parts
+            and all(item.is_embedded and item.embedding_model == current_model and item.embedding for item in existing)
+        ):
+            return existing
+
+        # Compute the complete replacement first. A failed embedding must not
+        # delete the last known-good chunk set.
+        try:
+            vectors = EmbeddingService.encode_documents(parts) if parts else []
+        except Exception:
+            if existing:
+                # No status field exists on the document itself. Disable stale chunks
+                # so the retriever cannot answer from an outdated document revision.
+                document.chunks.all().update(is_embedded=False)
+            raise
+        replacement = [
+            MusicKnowledgeChunk(
                 document=document,
                 chunk_index=index,
                 content=content,
                 embedding=vector,
-                embedding_model=EmbeddingService.model_name(),
+                embedding_model=current_model,
                 is_embedded=True,
-            ))
-        return MusicKnowledgeChunk.objects.bulk_create(chunks)
+            )
+            for index, (content, vector) in enumerate(zip(parts, vectors))
+        ]
+        with transaction.atomic():
+            document.chunks.all().delete()
+            if replacement:
+                MusicKnowledgeChunk.objects.bulk_create(
+                    replacement,
+                    batch_size=max(1, int(getattr(settings, "MUSIC_MEMORY_DB_BATCH_SIZE", 200))),
+                )
+        return list(document.chunks.all().order_by("chunk_index"))

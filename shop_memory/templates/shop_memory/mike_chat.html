@@ -5,6 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#17131F">
+  <meta name="description" content="گفت‌وگو با مایک، دستیار هوشمند فروشگاه یادگاری‌های موسیقی PhygaPlanet">
   <title>چت با مایک | PhygaPlanet</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -38,7 +39,7 @@
       </div>
       <div class="mike-art-wrap">
         <div class="art-spark spark-a">✦</div><div class="art-spark spark-b">★</div>
-        <img src="{% static 'shop_memory/mike_chat/mike-character.webp' %}" alt="مایک، راهنمای فروشگاه PhygaPlanet" class="mike-art">
+        <img src="{% static 'shop_memory/mike_chat/mike-character.webp' %}" alt="مایک، راهنمای فروشگاه PhygaPlanet" class="mike-art" fetchpriority="high">
         <span class="mike-art-label">MIKE<br><small>THE SHOPKEEPER</small></span>
       </div>
       <div class="intro-stamp" aria-hidden="true">LESS<br><b>BUT</b><br>ENOUGH!</div>
@@ -55,7 +56,7 @@
           <button class="clear-chat" type="button" data-clear-chat title="شروع گفت‌وگوی تازه">گفت‌وگوی تازه ↻</button>
         </div>
 
-        <div class="message-list" data-message-list aria-live="polite" aria-relevant="additions">
+        <div class="message-list" data-message-list role="log" aria-label="تاریخچه گفت‌وگو با مایک" aria-live="polite" aria-relevant="additions" aria-atomic="false">
           <div class="message-row assistant-row">
             <div class="bubble-avatar">M</div>
             <div class="message-content">
@@ -74,7 +75,8 @@
           {% endfor %}
         </div>
 
-        <div class="typing-row" data-typing hidden><span></span><span></span><span></span><b>مایک داره فکر می‌کنه...</b></div>
+        <div class="typing-row" data-typing role="status" aria-live="polite" hidden><span></span><span></span><span></span><b>مایک داره فکر می‌کنه...</b></div>
+        <p class="chat-status" data-chat-status role="status" aria-live="polite" hidden></p>
 
         <div class="quick-prompts" aria-label="پیشنهادهای شروع گفت‌وگو">
           <button type="button" data-prompt="برای طرفدارهای راک چه محصولاتی داری؟">🎸 برای طرفدار راک</button>
@@ -86,10 +88,10 @@
         <form class="composer" data-chat-form>
           {% csrf_token %}
           <label class="visually-hidden" for="mike-message">پیام به مایک</label>
-          <textarea id="mike-message" name="message" rows="1" maxlength="2000" placeholder="مثلاً: برای طرفدار Radiohead یک هدیه خاص می‌خوام..." required data-message-input></textarea>
+          <textarea id="mike-message" name="message" rows="1" maxlength="2000" aria-describedby="mike-composer-note" placeholder="مثلاً: برای طرفدار Radiohead یک هدیه خاص می‌خوام..." required data-message-input></textarea>
           <button class="send-button" type="submit" aria-label="ارسال پیام" data-send-button><span>➤</span></button>
         </form>
-        <p class="composer-note">مایک اطلاعات محصول، قیمت و موجودی را از فروشگاه می‌گیرد؛ پاسخ‌ها بر پایه اطلاعات ثبت‌شده هستند.</p>
+        <p class="composer-note" id="mike-composer-note">مایک اطلاعات محصول، قیمت و موجودی را از فروشگاه می‌گیرد؛ پاسخ‌ها بر پایه اطلاعات ثبت‌شده هستند.</p>
       </div>
 
       <aside class="recommend-panel" aria-labelledby="recommend-title">

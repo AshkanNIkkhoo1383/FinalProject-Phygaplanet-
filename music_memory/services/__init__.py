@@ -1,1 +1,1 @@
-"""Services for DJ Austin music memory. Import services from their modules."""
+"""Services for DJ Austin music memory. Import implementations from submodules."""
