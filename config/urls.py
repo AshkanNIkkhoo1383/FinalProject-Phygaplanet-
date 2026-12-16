@@ -20,7 +20,7 @@ from django.conf.urls.static import static
 
 urlpatterns = [
     # سایر مسیرهای پروژه
-
+    path("admin/", admin.site.urls),
     path(
         "staff/shop-memory/",
         include("shop_memory.admin_panel.urls")

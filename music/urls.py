@@ -1,5 +1,6 @@
 from django.urls import path
-from music import views
+
+from . import views
 
 app_name = "music"
 
@@ -10,6 +11,7 @@ urlpatterns = [
     path("song/<str:slug>/", views.song_detail, name="song_detail"),
     path("song/<str:slug>/favorite/", views.toggle_favorite, name="toggle_favorite"),
     path("song/<str:slug>/play/", views.track_play, name="track_play"),
+    path("song/<str:slug>/progress/", views.track_progress, name="track_progress"),
     path("song/<str:slug>/stream/", views.song_stream, name="song_stream"),
     path("song/<str:slug>/download/", views.song_download, name="song_download"),
     path("artists/", views.artist_list, name="artist_list"),
@@ -21,4 +23,9 @@ urlpatterns = [
     path("my-taste/", views.taste_profile, name="taste_profile"),
     path("playlists/", views.playlist_list, name="playlist_list"),
     path("playlists/<int:pk>/", views.playlist_detail, name="playlist_detail"),
+    path(
+        "playlists/<int:pk>/songs/<int:song_pk>/remove/",
+        views.remove_playlist_song,
+        name="playlist_remove_song",
+    ),
 ]

@@ -1,0 +1,39 @@
+/* Accessible interaction states layered over the existing Pop Retro Studio theme. */
+:where(a, button, input, select, textarea, audio):focus-visible {
+    outline: 3px solid #25B9B1;
+    outline-offset: 3px;
+}
+
+button:disabled,
+.button:disabled,
+[aria-busy="true"] {
+    cursor: wait;
+    opacity: .68;
+    transform: none;
+}
+
+.match-confidence {
+    margin: 8px 0 0;
+    color: #756D7C;
+    font-size: 11px;
+}
+
+.field-error,
+.errorlist {
+    color: #B51F58;
+    font-size: 12px;
+}
+
+.song-card img,
+.detail-cover img {
+    display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}

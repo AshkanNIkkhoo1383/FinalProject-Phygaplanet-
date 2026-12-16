@@ -1,0 +1,60 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}ورود مدیران | PhygaPlanet{% endblock %}
+{% block bodyclass %}{{ block.super }} login pp-admin-login-body{% endblock %}
+{% block extrastyle %}
+    {{ block.super }}
+    <link rel="stylesheet" href="{% static 'accounts/css/admin-login.css' %}">
+{% endblock %}
+{% block content %}
+<div class="pp-admin-login" dir="rtl">
+    <section class="pp-admin-login__visual">
+        <div class="pp-admin-login__brand"><span class="pp-crown">♛</span> PhygaPlanet</div>
+        <div class="pp-admin-login__visual-copy">
+            <span class="pp-kicker">STAFF CONTROL ROOM</span>
+            <h1>مدیریت هوشمند،<br><em>کنترل یکپارچه.</em></h1>
+            <p>ورود امن مدیران به پنل کنترل فروشگاه، حافظه Mike و سرویس‌های PhygaPlanet.</p>
+            <div class="pp-vinyl-art" aria-hidden="true"><span></span></div>
+        </div>
+        <div class="pp-admin-login__foot">LESS, BUT BETTER.</div>
+    </section>
+    <section class="pp-admin-login__main">
+        <div class="pp-admin-login__card">
+            <div class="pp-admin-login__icon" aria-hidden="true">⌘</div>
+            <span class="pp-kicker">ADMIN ACCESS</span>
+            <h2>ورود مدیران</h2>
+            <p class="pp-intro">برای ادامه، با حساب کاربری دارای دسترسی مدیریتی وارد شوید.</p>
+
+            {% if form.errors or form.non_field_errors %}
+                <div class="pp-error" role="alert">
+                    {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+                    {% if form.errors and not form.non_field_errors %}<p>نام کاربری یا رمز عبور معتبر نیست، یا این حساب دسترسی مدیریتی ندارد.</p>{% endif %}
+                </div>
+            {% endif %}
+            {% if user.is_authenticated and not user.is_staff %}
+                <div class="pp-error" role="alert">این حساب مجوز ورود به پنل مدیریت را ندارد.</div>
+            {% endif %}
+
+            <form action="{{ app_path }}" method="post" id="login-form">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ next }}">
+                <div class="pp-field">
+                    <label for="id_username">نام کاربری مدیر</label>
+                    {{ form.username }}
+                    {% for error in form.username.errors %}<small>{{ error }}</small>{% endfor %}
+                </div>
+                <div class="pp-field">
+                    <label for="id_password">رمز عبور</label>
+                    {{ form.password }}
+                    {% for error in form.password.errors %}<small>{{ error }}</small>{% endfor %}
+                </div>
+                {% if next %}<p class="pp-return-note">پس از ورود به صفحه موردنظر بازمی‌گردید.</p>{% endif %}
+                <button class="pp-submit" type="submit">ورود به پنل مدیریت <span aria-hidden="true">←</span></button>
+            </form>
+            <a class="pp-back" href="/">بازگشت به PhygaPlanet</a>
+            <div class="pp-security-note"><span aria-hidden="true">🔒</span> فقط حساب‌های فعال با دسترسی Staff مجاز هستند.</div>
+        </div>
+    </section>
+</div>
+{% endblock %}

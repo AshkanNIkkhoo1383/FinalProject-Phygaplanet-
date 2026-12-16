@@ -1,0 +1,1 @@
+"""PhygaPlanet account application."""
