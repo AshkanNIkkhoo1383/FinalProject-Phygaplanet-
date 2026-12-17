@@ -59,6 +59,7 @@ AI_STATUS = [
 ]
 
 INTERACTION_TYPES = [
+    ("impression", "Product Impression"),
     ("view", "View"),
     ("click", "Click"),
     ("wishlist", "Wishlist"),

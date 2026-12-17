@@ -416,6 +416,22 @@ class KnowledgeDocument(models.Model):
         auto_now=True
     )
 
+    # Memory lifecycle fields used by ShopMemoryManager.
+    admin_importance = models.PositiveSmallIntegerField(
+        default=3,
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    access_count = models.PositiveBigIntegerField(default=0)
+    last_accessed_at = models.DateTimeField(null=True, blank=True)
+    importance_score = models.PositiveSmallIntegerField(
+        default=0,
+        validators=[MinValueValidator(0), MaxValueValidator(100)],
+    )
+    memory_level = models.CharField(
+        max_length=20, choices=MEMORY_LEVELS, default="normal"
+    )
+    is_protected = models.BooleanField(default=True)
+
     def get_rag_text(self):
 
         if self.knowledge_type == self.KnowledgeType.FAQ:
@@ -433,40 +449,6 @@ class KnowledgeDocument(models.Model):
         verbose_name = "Knowledge Document"
         verbose_name_plural = "Knowledge Documents"
         ordering = ["-priority", "-updated_at"]
-admin_importance = models.PositiveSmallIntegerField(
-    default=3,
-    validators=[
-        MinValueValidator(1),
-        MaxValueValidator(5),
-    ]
-)
-
-access_count = models.PositiveBigIntegerField(
-    default=0
-)
-
-last_accessed_at = models.DateTimeField(
-    null=True,
-    blank=True
-)
-
-importance_score = models.PositiveSmallIntegerField(
-    default=0,
-    validators=[
-        MinValueValidator(0),
-        MaxValueValidator(100),
-    ]
-)
-
-memory_level = models.CharField(
-    max_length=20,
-    choices=MEMORY_LEVELS,
-    default="normal"
-)
-
-is_protected = models.BooleanField(
-    default=True
-)
 # =====================================================
 # 3. Knowledge Chunk
 # =====================================================
@@ -505,6 +487,10 @@ class KnowledgeChunk(models.Model):
         auto_now_add=True
     )
 
+    # Access statistics are tracked per retrieved chunk.
+    access_count = models.PositiveBigIntegerField(default=0)
+    last_accessed_at = models.DateTimeField(null=True, blank=True)
+
     def __str__(self):
         return (
             f"{self.document.title} - "
@@ -533,14 +519,6 @@ class KnowledgeChunk(models.Model):
                 fields=["is_embedded"]
             )
         ]
-access_count = models.PositiveBigIntegerField(
-    default=0
-)
-
-last_accessed_at = models.DateTimeField(
-    null=True,
-    blank=True
-)
 # =====================================================
 # 4. Requested Product
 # =====================================================
@@ -630,6 +608,13 @@ class RequestedProduct(models.Model):
         auto_now=True
     )
 
+    # Admin priority and protection are used by demand classification.
+    admin_importance = models.PositiveSmallIntegerField(
+        default=3,
+        validators=[MinValueValidator(1), MaxValueValidator(5)],
+    )
+    is_protected = models.BooleanField(default=False)
+
     def update_demand_level(self):
 
         if (
@@ -676,17 +661,6 @@ class RequestedProduct(models.Model):
                 fields=["last_requested_at"]
             )
         ]
-admin_importance = models.PositiveSmallIntegerField(
-    default=3,
-    validators=[
-        MinValueValidator(1),
-        MaxValueValidator(5),
-    ]
-)
-
-is_protected = models.BooleanField(
-    default=False
-)
 # =====================================================
 # 5. Product Request Event
 # =====================================================

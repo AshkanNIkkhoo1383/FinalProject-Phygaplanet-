@@ -25,6 +25,7 @@ def record_product_interaction(
     source: str = "direct",
     quantity: int = 1,
     search_query: str = "",
+    dwell_time_seconds: int = 0,
     metadata=None,
 ):
     """Persist an event and update the matching aggregate counter atomically at DB level."""
@@ -35,6 +36,11 @@ def record_product_interaction(
     if source not in allowed_sources:
         source = "direct"
 
+    try:
+        dwell_time_seconds = max(0, min(3600, int(dwell_time_seconds or 0)))
+    except (TypeError, ValueError, OverflowError):
+        dwell_time_seconds = 0
+
     user = request.user if getattr(request, "user", None) and request.user.is_authenticated else None
     event = ProductInteraction.objects.create(
         user=user,
@@ -44,6 +50,7 @@ def record_product_interaction(
         session_key=ensure_session_key(request),
         search_query=(search_query or "")[:255],
         quantity=max(1, int(quantity or 1)),
+        dwell_time_seconds=dwell_time_seconds,
         price_at_event=product.current_price,
         metadata=metadata or {},
     )

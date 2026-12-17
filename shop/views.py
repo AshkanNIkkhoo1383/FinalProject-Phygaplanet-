@@ -22,6 +22,11 @@ from .services.checkout import (
     get_order_number,
 )
 from .services.interactions import record_product_interaction
+from .services.recommendations import (
+    get_content_recommendations,
+    get_frequently_bought_together,
+    get_personalized_recommendations,
+)
 from .services.reviews import refresh_product_rating
 
 
@@ -34,14 +39,16 @@ def _source_from_request(request):
     return source if source in allowed else "direct"
 
 
-def _detail_context(product, *, review_form=None):
-    related_qs = (
-        published_products()
-        .filter(Q(category=product.category) | Q(product_type=product.product_type))
-        .exclude(pk=product.pk)
-        .order_by("-popularity_score", "-purchase_count", "-created_at")
-        .distinct()[:4]
-    )
+def _detail_context(product, *, review_form=None, request=None):
+    related_qs = get_content_recommendations(product, limit=4)
+    frequently_bought_qs = get_frequently_bought_together(product, limit=4)
+    if request is not None:
+        for placement, items in (("detail_related", related_qs), ("frequently_bought", frequently_bought_qs)):
+            for position, item in enumerate(items, start=1):
+                record_product_interaction(
+                    request, item, event_type="impression", source="recommendation",
+                    metadata={"placement": placement, "position": position, "algorithm": "content_or_association_v1"},
+                )
     reviews = (
         ProductReview.objects.filter(product=product, status="approved")
         .select_related("user")[:8]
@@ -49,6 +56,9 @@ def _detail_context(product, *, review_form=None):
     return {
         "product": product_to_ui(product),
         "related_products": [product_to_ui(item, source="recommendation") for item in related_qs],
+        "frequently_bought_products": [
+            product_to_ui(item, source="recommendation") for item in frequently_bought_qs
+        ],
         "reviews": reviews,
         "review_form": review_form or ProductReviewForm(),
         "can_review": True,
@@ -57,13 +67,25 @@ def _detail_context(product, *, review_form=None):
 
 @require_GET
 def shop_home(request):
-    """Shop landing page. Mike's picks are currently popularity-based, not LLM output."""
+    """Show a user's behavior-based recommendations, with a popular fallback."""
     base = published_products()
-    featured = base.order_by("-popularity_score", "-purchase_count", "-view_count", "-created_at")[:4]
-    newest = base.order_by("-created_at")[:4]
+    user = request.user if request.user.is_authenticated else None
+    featured = get_personalized_recommendations(user, limit=4)
+    has_profile = bool(featured and getattr(featured[0], "recommendation_mode", "") == "personalized")
+    newest = list(base.order_by("-created_at")[:4])
+
+    # Store what was actually shown. These events are not used as preference
+    # signals; they make later CTR/evaluation possible.
+    for position, item in enumerate(featured, start=1):
+        record_product_interaction(
+            request, item, event_type="impression", source="recommendation",
+            metadata={"placement": "home_featured", "position": position, "algorithm": "hybrid_v1"},
+        )
+
     return render(request, "shop_ui/home.html", {
         "featured_products": [product_to_ui(item, featured=True, source="recommendation") for item in featured],
         "new_products": [product_to_ui(item, source="category") for item in newest],
+        "show_personalized_recommendations": has_profile,
     })
 
 
@@ -118,6 +140,12 @@ def product_list(request):
     page_obj = paginator.get_page(request.GET.get("page"))
     list_source = "search" if query else ("category" if selected_category != "all" else "direct")
     products = [product_to_ui(item, source=list_source) for item in page_obj.object_list]
+    for position, item in enumerate(page_obj.object_list, start=1):
+        record_product_interaction(
+            request, item, event_type="impression", source=list_source,
+            search_query=query,
+            metadata={"placement": "product_list", "position": position, "sort": sort},
+        )
     query_params = request.GET.copy()
     query_params.pop("page", None)
 
@@ -142,7 +170,7 @@ def product_detail(request, slug):
         source=_source_from_request(request),
         search_query=request.GET.get("q", ""),
     )
-    return render(request, "shop_ui/product_detail.html", _detail_context(product))
+    return render(request, "shop_ui/product_detail.html", _detail_context(product, request=request))
 
 
 @require_GET
@@ -241,7 +269,7 @@ def submit_review(request, slug):
     product = get_object_or_404(Product, slug=slug, status="published", category__is_active=True)
     form = ProductReviewForm(request.POST)
     if not form.is_valid():
-        context = _detail_context(product, review_form=form)
+        context = _detail_context(product, review_form=form, request=request)
         return render(request, "shop_ui/product_detail.html", context, status=400)
 
     ProductReview.objects.update_or_create(

@@ -34,7 +34,7 @@
 
 <section class="featured-section">
   <div class="container section-block">
-    <div class="section-heading"><div><span class="section-kicker">MIKE'S SMALL SELECTION</span><h2>پیشنهادهای <em>مایک</em></h2><p class="section-subtitle">چند انتخاب جذاب، به‌جای صدها گزینه تکراری.</p></div><a class="section-link" href="{% block all_products_url %}{% url 'shop:product_list' %}{% endblock %}">مشاهده همه کالاها <span>←</span></a></div>
+    <div class="section-heading"><div><span class="section-kicker">{% if show_personalized_recommendations %}MADE FOR YOU{% else %}MIKE'S SMALL SELECTION{% endif %}</span><h2>{% if show_personalized_recommendations %}پیشنهادهایی <em>برای تو</em>{% else %}پیشنهادهای <em>مایک</em>{% endif %}</h2><p class="section-subtitle">{% if show_personalized_recommendations %}بر اساس محصولاتی که دیده‌ای و به آن‌ها علاقه نشان داده‌ای.{% else %}چند انتخاب جذاب، به‌جای صدها گزینه تکراری.{% endif %}</p></div><a class="section-link" href="{% block all_products_url %}{% url 'shop:product_list' %}{% endblock %}">مشاهده همه کالاها <span>←</span></a></div>
     <div class="product-grid product-grid-featured">
       {% for product in featured_products %}{% include 'shop_ui/partials/product_card.html' with product=product %}{% empty %}
         <div class="empty-products"><span>✦</span><strong>هنوز محصولی برای نمایش انتخاب نشده.</strong><p>بعد از اتصال محصولات فروشگاه، پیشنهادهای مایک اینجا دیده می‌شوند.</p></div>

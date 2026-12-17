@@ -48,4 +48,8 @@
   </div>
 </section>
 <section class="related-section"><div class="container section-block"><div class="section-heading"><div><span class="section-kicker">YOU MAY ALSO LIKE</span><h2>شاید این‌ها هم <em>به دلت بنشینند.</em></h2></div></div><div class="product-grid">{% for product in related_products %}{% include 'shop_ui/partials/product_card.html' with product=product %}{% empty %}<p class="muted-note">پیشنهاد مرتبطی در حال حاضر وجود ندارد.</p>{% endfor %}</div></div></section>
+
+{% if frequently_bought_products %}
+<section class="related-section frequently-bought-section"><div class="container section-block"><div class="section-heading"><div><span class="section-kicker">SHOPPING PATTERNS</span><h2>خریداران این کالا، <em>این‌ها را هم خریده‌اند.</em></h2><p class="section-subtitle">این پیشنهادها از سفارش‌های پرداخت‌شده فروشگاه استخراج شده‌اند.</p></div></div><div class="product-grid">{% for product in frequently_bought_products %}{% include 'shop_ui/partials/product_card.html' with product=product %}{% endfor %}</div></div></section>
+{% endif %}
 {% endblock %}
