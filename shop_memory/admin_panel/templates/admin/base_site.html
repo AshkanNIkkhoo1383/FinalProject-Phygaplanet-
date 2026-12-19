@@ -1,6 +1,7 @@
 {% extends "admin/base.html" %}
 {% load i18n %}
 {% block title %}{{ title }} | PhygaPlanet Control Room{% endblock %}
+{% block bodyclass %}{{ block.super }} phygaplanet-admin{% endblock %}
 {% block branding %}
 <h1 id="site-name"><a href="{% url 'admin:index' %}">PhygaPlanet <span style="color:#B8E33F">CONTROL ROOM</span></a></h1>
 {% endblock %}
