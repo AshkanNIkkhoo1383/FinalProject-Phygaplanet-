@@ -4,5 +4,5 @@
 {% block branding %}
 <h1 id="site-name"><a href="{% url 'admin:index' %}">PhygaPlanet <span style="color:#B8E33F">CONTROL ROOM</span></a></h1>
 {% endblock %}
-{% block extrastyle %}{{ block.super }}{% load static %}<link rel="stylesheet" href="{% static 'shop_memory/admin_panel/css/django-admin.css' %}">{% endblock %}
+{% block extrastyle %}{{ block.super }}{% load static %}<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"><link rel="stylesheet" href="{% static 'shop_memory/admin_panel/css/django-admin.css' %}">{% endblock %}
 {% block nav-global %}{% endblock %}
