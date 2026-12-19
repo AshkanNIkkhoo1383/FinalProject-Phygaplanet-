@@ -43,6 +43,7 @@ class ShopMemoryAdminPanelStructureTests(SimpleTestCase):
         }
         self.assertEqual(routes["dashboard"], "/staff/shop-memory/")
         self.assertEqual(routes["llm"], "/staff/shop-memory/llm/")
+        self.assertEqual(reverse("mike_chat:page"), "/mike/")
         self.assertIn("/memories/1/edit/", routes["product_edit"])
         self.assertIn("/requested-products/1/edit/", routes["requested_edit"])
 
@@ -53,3 +54,9 @@ class ShopMemoryAdminPanelStructureTests(SimpleTestCase):
         self.assertIsNotNone(
             finders.find("shop_memory/admin_panel/css/django-admin.css")
         )
+
+
+    def test_product_card_helper_is_exported_from_services_package(self):
+        from shop_memory.services import product_cards_for_ids
+
+        self.assertTrue(callable(product_cards_for_ids))
