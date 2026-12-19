@@ -109,8 +109,16 @@ class ProductMemoryAdminForm(forms.ModelForm):
     class Meta:
         model = ProductMemory
         fields = ["admin_importance", "is_protected"]
+        labels = {
+            "admin_importance": "اهمیت حافظه (۱ تا ۵)",
+            "is_protected": "حفاظت از حافظه در پاک‌سازی خودکار",
+        }
+        help_texts = {
+            "admin_importance": "اهمیت بیشتر، امتیاز و سطح حافظه را افزایش می‌دهد.",
+            "is_protected": "حافظه‌های محافظت‌شده از پاک‌سازی کم‌اهمیت‌ها کنار گذاشته می‌شوند.",
+        }
         widgets = {
-            "admin_importance": forms.Select(),
+            "admin_importance": forms.NumberInput(attrs={"min": 1, "max": 5, "step": 1}),
             "is_protected": forms.CheckboxInput(),
         }
 
@@ -126,6 +134,16 @@ class RequestedProductAdminForm(forms.ModelForm):
             "admin_importance",
             "is_protected",
         ]
+        labels = {
+            "resolution_status": "وضعیت درخواست",
+            "matched_product": "محصول مرتبط در فروشگاه",
+            "admin_importance": "اهمیت مدیریتی (۱ تا ۵)",
+            "is_protected": "حفاظت از این درخواست",
+        }
+        help_texts = {
+            "matched_product": "فقط محصولات منتشرشده قابل انتخاب هستند.",
+            "is_protected": "از حذف این درخواست در پاک‌سازی کم‌اهمیت‌ها جلوگیری می‌کند.",
+        }
         widgets = {
             "matched_product": forms.Select(),
             "is_protected": forms.CheckboxInput(),
