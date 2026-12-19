@@ -1,0 +1,43 @@
+{% extends 'shop_memory/admin_panel/base.html' %}
+{% block title %}تنظیم حافظه محصول{% endblock %}
+{% block page_heading %}تنظیم حافظه محصول{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <span class="pill pill-lime">PRODUCT MEMORY SETTINGS</span>
+  <p>اطلاعات اصلی محصول فقط‌خواندنی است. در این صفحه اهمیت و محافظت رکورد حافظه را مدیریت می‌کنی.</p>
+</div>
+
+<section class="panel request-detail">
+  <h2>{{ memory.product.name }}</h2>
+  <div class="detail-meta">
+    <span>شناسه محصول: {{ memory.product_id }}</span>
+    <span>وضعیت ایندکس: {{ memory.get_index_status_display }}</span>
+    <span>سطح فعلی: {{ memory.get_memory_level_display }}</span>
+    <span>امتیاز فعلی: {{ memory.importance_score }}/100</span>
+  </div>
+  <p class="muted-note">تغییر اهمیت یا وضعیت حفاظت، متن و بردار Embedding را بازنویسی نمی‌کند.</p>
+</section>
+
+<form method="post" class="panel form-panel">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="form-grid">
+    {% for field in form %}
+      <div class="form-field {% if field.field.widget.input_type == 'checkbox' %}wide{% endif %}">
+        {% if field.field.widget.input_type == 'checkbox' %}
+          <label class="checkbox-field" for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
+        {% else %}
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+        {% endif %}
+        {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="form-actions">
+    <a class="button button-ghost" href="{% url 'shop_memory_admin:product_memories' %}">بازگشت</a>
+    <button class="button button-primary" type="submit">ذخیره تنظیمات</button>
+  </div>
+</form>
+{% endblock %}
