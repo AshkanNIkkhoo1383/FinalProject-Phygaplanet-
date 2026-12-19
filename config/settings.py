@@ -32,7 +32,6 @@ AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "accounts:login"
 LOGIN_REDIRECT_URL = "accounts:profile"
 LOGOUT_REDIRECT_URL = "accounts:login" 
-STATIC_URL = "static/" 
 SHOP_ORDER_CREATOR = "orders.services.checkout.create_order_from_checkout"
 # Application definition
 
@@ -66,7 +65,7 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'shop_memory' / 'admin_panel' / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -154,7 +153,12 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+
+# Discover assets stored in the Shop Memory admin-panel package.
+STATICFILES_DIRS = [
+    BASE_DIR / 'shop_memory' / 'admin_panel' / 'static',
+]
 
 
 # Email

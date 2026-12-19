@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+.venv-*/
+venv/
+env/
+
+# Django local data and generated files
+*.sqlite3
+*.sqlite3-journal
+staticfiles/
+media/
+*.log
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Frontend dependencies and generated output
+node_modules/
+npm-debug.log*

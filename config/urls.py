@@ -25,7 +25,8 @@ urlpatterns = [
     path(
         "staff/shop-memory/",
         include("shop_memory.admin_panel.urls")
-    ), 
+    ),
+    path("mike/", include("shop_memory.urls")), 
     path(
     "accounts/",
     include("accounts.urls") 

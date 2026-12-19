@@ -23,13 +23,26 @@ from shop_memory.services.llm_client import LLMClient, LLMClientError
 from shop_memory.services.admin_assistant import (
     AdminKnowledgeAssistant
 )
-from .forms import KnowledgeDocumentForm, HandoffUpdateForm, LLMConfigurationForm
+from .forms import (
+    KnowledgeDocumentForm,
+    HandoffUpdateForm,
+    LLMConfigurationForm,
+    ProductMemoryAdminForm,
+    RequestedProductAdminForm,
+)
 
 LOGIN_URL = "/admin/login/"
 
 
 def _paginate(request, queryset, per_page=12):
     return Paginator(queryset, per_page).get_page(request.GET.get("page"))
+
+
+def _pagination_query(request):
+    """Preserve active filters when moving between result pages."""
+    params = request.GET.copy()
+    params.pop("page", None)
+    return params.urlencode()
 
 
 @staff_member_required(login_url=LOGIN_URL)
@@ -71,6 +84,31 @@ def product_memories(request):
     page_obj = _paginate(request, queryset)
     return render(request, "shop_memory/admin_panel/product_memories.html", {
         "page_obj": page_obj, "level": level, "status": status, "q": query,
+        "pagination_query": _pagination_query(request),
+    })
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def product_memory_update(request, pk):
+    memory = get_object_or_404(
+        ProductMemory.objects.select_related("product"),
+        pk=pk,
+    )
+    if request.method == "POST":
+        form = ProductMemoryAdminForm(request.POST, instance=memory)
+        if form.is_valid():
+            memory = form.save(commit=False)
+            ShopMemoryManager._apply_importance(memory)
+            memory.save(update_fields=[
+                "admin_importance", "is_protected",
+                "importance_score", "memory_level", "updated_at",
+            ])
+            messages.success(request, "تنظیمات اهمیت و حفاظت حافظه محصول ذخیره شد.")
+            return redirect("shop_memory_admin:product_memories")
+    else:
+        form = ProductMemoryAdminForm(instance=memory)
+    return render(request, "shop_memory/admin_panel/product_memory_form.html", {
+        "form": form, "memory": memory,
     })
 
 
@@ -92,6 +130,7 @@ def knowledge_list(request):
     page_obj = _paginate(request, queryset)
     return render(request, "shop_memory/admin_panel/knowledge_list.html", {
         "page_obj": page_obj, "kind": kind, "status": status, "q": query,
+        "pagination_query": _pagination_query(request),
     })
 
 
@@ -123,7 +162,7 @@ def knowledge_ai_draft(request):
             try:
                 ShopMemoryManager.process_admin_message(draft)
                 request.session.pop("shop_memory_knowledge_draft", None)
-                messages.success(request, "پیش‌نویس بررسی و به حافظه دانش اضافه شد.")
+                messages.success(request, "پیش‌نویس ذخیره شد؛ برای استفاده در RAG آن را از صفحه دانش ویرایش و منتشر کن.")
                 return redirect("shop_memory_admin:knowledge_list")
             except Exception as exc:
                 error = str(exc)
@@ -153,8 +192,11 @@ def knowledge_edit(request, pk):
         form = KnowledgeDocumentForm(request.POST, instance=document)
         if form.is_valid():
             with transaction.atomic():
+                old_rag_text = document.get_rag_text().strip()
                 document = form.save()
-                ShopMemoryManager.rebuild_chunks(document)
+                new_rag_text = document.get_rag_text().strip()
+                if new_rag_text != old_rag_text or not document.chunks.exists():
+                    ShopMemoryManager.rebuild_chunks(document)
                 if hasattr(ShopMemoryManager, "_apply_importance"):
                     ShopMemoryManager._apply_importance(document)
                     document.save(update_fields=["importance_score", "memory_level", "updated_at"])
@@ -188,6 +230,25 @@ def requested_products(request):
         queryset = queryset.filter(Q(requested_name__icontains=query) | Q(artist_name__icontains=query))
     return render(request, "shop_memory/admin_panel/requested_products.html", {
         "page_obj": _paginate(request, queryset), "level": level, "status": status, "q": query,
+        "pagination_query": _pagination_query(request),
+    })
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def requested_product_update(request, pk):
+    requested = get_object_or_404(
+        RequestedProduct.objects.select_related("matched_product"), pk=pk
+    )
+    if request.method == "POST":
+        form = RequestedProductAdminForm(request.POST, instance=requested)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "وضعیت درخواست محصول ذخیره شد.")
+            return redirect("shop_memory_admin:requested_products")
+    else:
+        form = RequestedProductAdminForm(instance=requested)
+    return render(request, "shop_memory/admin_panel/requested_product_form.html", {
+        "form": form, "requested": requested,
     })
 
 
@@ -202,6 +263,7 @@ def handoffs(request):
         queryset = queryset.filter(Q(user_message__icontains=query) | Q(reference_id__icontains=query))
     return render(request, "shop_memory/admin_panel/handoffs.html", {
         "page_obj": _paginate(request, queryset), "status": status, "q": query,
+        "pagination_query": _pagination_query(request),
     })
 
 

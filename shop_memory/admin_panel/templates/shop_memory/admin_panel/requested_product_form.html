@@ -1,0 +1,43 @@
+{% extends 'shop_memory/admin_panel/base.html' %}
+{% block title %}رسیدگی به کالای درخواستی{% endblock %}
+{% block page_heading %}رسیدگی به کالای درخواستی{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <span class="pill pill-yellow">REQUESTED MERCHANDISE</span>
+  <p>وضعیت تقاضای کاربر را به‌روزرسانی کن و در صورت اضافه‌شدن محصول، آن را به محصول منتشرشده فروشگاه متصل کن.</p>
+</div>
+
+<section class="panel request-detail">
+  <h2>{{ requested.requested_name }}</h2>
+  <div class="detail-meta">
+    <span>کل درخواست‌ها: {{ requested.total_requests }}</span>
+    <span>۳۰ روز اخیر: {{ requested.requests_last_30_days }}</span>
+    <span>سطح تقاضا: {{ requested.get_demand_level_display }}</span>
+    <span>هنرمند: {{ requested.artist_name|default:'ثبت نشده' }}</span>
+  </div>
+  {% if requested.description %}<blockquote>{{ requested.description }}</blockquote>{% endif %}
+</section>
+
+<form method="post" class="panel form-panel">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="form-grid">
+    {% for field in form %}
+      <div class="form-field {% if field.name == 'matched_product' %}wide{% endif %}">
+        {% if field.field.widget.input_type == 'checkbox' %}
+          <label class="checkbox-field" for="{{ field.id_for_label }}">{{ field }} {{ field.label }}</label>
+        {% else %}
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+        {% endif %}
+        {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+        {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+      </div>
+    {% endfor %}
+  </div>
+  <div class="form-actions">
+    <a class="button button-ghost" href="{% url 'shop_memory_admin:requested_products' %}">بازگشت</a>
+    <button class="button button-primary" type="submit">ذخیره رسیدگی</button>
+  </div>
+</form>
+{% endblock %}
