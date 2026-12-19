@@ -1,0 +1,83 @@
+:root {
+  --primary: #17131F;
+  --secondary: #282235;
+  --accent: #B8E33F;
+  --primary-fg: #FFF7EB;
+  --body-bg: #FFF7EB;
+  --body-fg: #17131F;
+  --header-color: #FFF7EB;
+  --header-branding-color: #FFC94A;
+  --header-bg: #17131F;
+  --breadcrumbs-bg: #282235;
+  --breadcrumbs-fg: #FFF7EB;
+  --link-fg: #8750D8;
+  --link-hover-color: #F02E78;
+  --hairline-color: #E9DFD3;
+  --border-color: #E9DFD3;
+  --button-bg: #B8E33F;
+  --button-hover-bg: #a4d126;
+  --default-button-bg: #17131F;
+  --default-button-hover-bg: #282235;
+  --delete-button-bg: #F02E78;
+  --delete-button-hover-bg: #d92368;
+}
+body {
+  font-family: Vazirmatn, Tahoma, Arial, sans-serif;
+  background: #FFF7EB;
+  color: #17131F;
+}
+#header {
+  background: #17131F;
+  color: #FFF7EB;
+}
+#branding h1, #branding h1 a:link, #branding h1 a:visited {
+  color: #FFC94A;
+  font-weight: 800;
+}
+div.breadcrumbs {
+  background: #282235;
+  color: #FFF7EB;
+}
+div.breadcrumbs a { color: #B8E33F; }
+.module, .inline-group, .submit-row, .form-row {
+  border-radius: 12px;
+}
+.module h2, .module caption, .inline-group h2 {
+  background: #282235;
+  color: #FFF7EB;
+}
+.button, input[type=submit], input[type=button], .submit-row input, a.button {
+  border-radius: 999px;
+  font-family: inherit;
+  font-weight: 700;
+}
+.button.default, input[type=submit].default, .submit-row input.default {
+  background: #B8E33F;
+  color: #17131F;
+}
+.button.default:hover, input[type=submit].default:hover {
+  background: #a4d126;
+  color: #17131F;
+}
+#content-main .module, #content-related .module {
+  border: 1px solid #E9DFD3;
+  box-shadow: 0 4px 16px rgba(23, 19, 31, .035);
+}
+#changelist-filter {
+  border-radius: 12px;
+  border: 1px solid #E9DFD3;
+}
+a:link, a:visited { color: #8750D8; }
+a:hover { color: #F02E78; }
+input, select, textarea {
+  border-radius: 8px;
+  border-color: #D8CCDE;
+}
+:focus-visible {
+  outline: 3px solid rgba(135, 80, 216, .28);
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  #header { padding: 12px 16px; }
+  #content { padding: 16px; }
+}
