@@ -1,0 +1,4 @@
+# Optional semantic-search dependencies for Mike and DJ Austin.
+# Install after the base project requirements when you are ready to enable Embeddings.
+-r requirements.txt
+sentence-transformers>=6.0
