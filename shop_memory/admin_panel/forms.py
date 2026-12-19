@@ -1,4 +1,5 @@
 from django import forms
+from django.db.models import Q
 from django.contrib.auth import get_user_model
 
 from shop.models import Product
@@ -151,9 +152,12 @@ class RequestedProductAdminForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["matched_product"].queryset = (
-            Product.objects.filter(status="published").order_by("name")
-        )
+        products = Product.objects.filter(status="published")
+        if self.instance and self.instance.matched_product_id:
+            products = Product.objects.filter(
+                Q(status="published") | Q(pk=self.instance.matched_product_id)
+            )
+        self.fields["matched_product"].queryset = products.order_by("name")
         self.fields["matched_product"].required = False
 
     def clean(self):
@@ -164,5 +168,13 @@ class RequestedProductAdminForm(forms.ModelForm):
             self.add_error(
                 "matched_product",
                 "برای ثبت وضعیت «اضافه‌شده به فروشگاه»، یک محصول منتشرشده انتخاب کن.",
+            )
+        elif (
+            status == RequestedProduct.ResolutionStatus.ADDED
+            and matched_product.status != "published"
+        ):
+            self.add_error(
+                "matched_product",
+                "محصول مرتبط باید منتشرشده باشد تا درخواست به وضعیت اضافه‌شده تغییر کند.",
             )
         return cleaned
