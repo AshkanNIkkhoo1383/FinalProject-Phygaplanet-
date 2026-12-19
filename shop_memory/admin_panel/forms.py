@@ -1,10 +1,13 @@
 from django import forms
 from django.contrib.auth import get_user_model
 
+from shop.models import Product
 from shop_memory.models import (
     KnowledgeDocument,
     HumanHandoffRequest,
     LLMConfiguration,
+    ProductMemory,
+    RequestedProduct,
 )
 
 
@@ -97,4 +100,51 @@ class LLMConfigurationForm(forms.ModelForm):
         api_key_env = cleaned.get("api_key_env")
         if provider == LLMConfiguration.Provider.OPENAI_COMPATIBLE and not api_key_env:
             self.add_error("api_key_env", "برای API باید نام متغیر محیطی کلید را وارد کنی.")
+        return cleaned
+
+
+class ProductMemoryAdminForm(forms.ModelForm):
+    """Allow staff to tune memory importance without editing generated vectors."""
+
+    class Meta:
+        model = ProductMemory
+        fields = ["admin_importance", "is_protected"]
+        widgets = {
+            "admin_importance": forms.Select(),
+            "is_protected": forms.CheckboxInput(),
+        }
+
+
+class RequestedProductAdminForm(forms.ModelForm):
+    """Resolve a requested item and optionally link it to a published product."""
+
+    class Meta:
+        model = RequestedProduct
+        fields = [
+            "resolution_status",
+            "matched_product",
+            "admin_importance",
+            "is_protected",
+        ]
+        widgets = {
+            "matched_product": forms.Select(),
+            "is_protected": forms.CheckboxInput(),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["matched_product"].queryset = (
+            Product.objects.filter(status="published").order_by("name")
+        )
+        self.fields["matched_product"].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        status = cleaned.get("resolution_status")
+        matched_product = cleaned.get("matched_product")
+        if status == RequestedProduct.ResolutionStatus.ADDED and matched_product is None:
+            self.add_error(
+                "matched_product",
+                "برای ثبت وضعیت «اضافه‌شده به فروشگاه»، یک محصول منتشرشده انتخاب کن.",
+            )
         return cleaned
