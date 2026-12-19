@@ -81,3 +81,29 @@ input, select, textarea {
   #header { padding: 12px 16px; }
   #content { padding: 16px; }
 }
+
+/* Right-to-left layout for Persian Shop administration. */
+body.phygaplanet-admin,
+body.phygaplanet-admin #container,
+body.phygaplanet-admin #content,
+body.phygaplanet-admin #content-main,
+body.phygaplanet-admin #content-related,
+body.phygaplanet-admin .breadcrumbs {
+  direction: rtl;
+  text-align: right;
+}
+body.phygaplanet-admin #header {
+  direction: rtl;
+  text-align: right;
+}
+body.phygaplanet-admin #user-tools {
+  float: left;
+  text-align: left;
+}
+body.phygaplanet-admin #nav-sidebar {
+  text-align: right;
+}
+body.phygaplanet-admin .aligned label {
+  float: right;
+  padding: 0 0 0 1em;
+}
