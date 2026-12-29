@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
 from music.models import Artist, Genre, Song
@@ -14,6 +15,7 @@ from .embeddings import EmbeddingService
 from .exceptions import EmbeddingServiceError
 from .recommendation import MusicRecommendationService
 from .memory_manager import MusicMemoryManager
+from .song_cards import serialize_song_cards
 
 from .document_builder import normalize_text, text_hash
 from .indexing import MusicIndexingService
@@ -347,6 +349,84 @@ class MusicGuestPersonalizationTests(MusicMemoryDatabaseTestMixin, TestCase):
         self.assertEqual(results[0]["song"].pk, rock_candidate.pk)
         self.assertNotEqual(results[0]["song"].pk, jazz_candidate.pk)
         self.assertEqual(results[0]["match_score"], 100)
+
+
+
+
+class MusicDraftStaffPreviewTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.staff_user = get_user_model().objects.create_user(
+            username="music-memory-staff-preview",
+            email="music-memory-staff-preview@example.test",
+            password="safe-test-password-987",
+            is_staff=True,
+        )
+        self.draft_song = self.create_song("Staff Preview Draft Song")
+        self.draft_song.status = Song.Status.DRAFT
+        self.draft_song.save(update_fields=["status", "updated_at"])
+        self.memory = MusicSongMemory.objects.create(
+            song=self.draft_song,
+            searchable_text="Staff Preview Draft Song ambient piano",
+            keywords=["ambient", "piano"],
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=EmbeddingService.model_name(),
+            index_status=MusicSongMemory.IndexStatus.READY,
+        )
+
+    def test_public_retrieval_excludes_drafts_but_staff_preview_can_retrieve_them(self):
+        public_hits = MusicRetriever.search_songs(
+            [0.1, 0.2, 0.3],
+            query_text="Staff Preview Draft Song",
+        )
+        staff_hits = MusicRetriever.search_draft_songs_for_admin(
+            [0.1, 0.2, 0.3],
+            query_text="Staff Preview Draft Song",
+        )
+
+        self.assertEqual(public_hits, [])
+        self.assertEqual(
+            [memory.song_id for _score, memory in staff_hits],
+            [self.draft_song.pk],
+        )
+
+    def test_song_cards_include_drafts_only_when_explicitly_enabled(self):
+        self.assertEqual(
+            serialize_song_cards([self.draft_song.pk]),
+            [],
+        )
+        cards = serialize_song_cards(
+            [self.draft_song.pk],
+            include_drafts=True,
+        )
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0]["status"], Song.Status.DRAFT)
+
+    def test_dj_austin_uses_draft_memory_for_staff_preview_only(self):
+        with (
+            patch("music_memory.services.dj_austin.MusicScopeGuard.classify",
+                  return_value={"decision": "in_scope", "reason": "test"}),
+            patch("music_memory.services.dj_austin.EmbeddingService.encode_query",
+                  return_value=[0.1, 0.2, 0.3]),
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat",
+                  return_value="این آهنگ در کاتالوگ پیش‌نمایش کارکنان پیدا شد."),
+        ):
+            staff_result = DJAustinRAG.answer(
+                query="این آهنگ را در کاتالوگ پیدا کن",
+                user=self.staff_user,
+                history=[],
+                session_key="staff-preview-session",
+            )
+            guest_result = DJAustinRAG.answer(
+                query="این آهنگ را در کاتالوگ پیدا کن",
+                user=None,
+                history=[],
+                session_key="guest-preview-session",
+            )
+
+        self.assertIn(self.draft_song.pk, staff_result["song_ids"])
+        self.assertEqual(guest_result["song_ids"], [])
+        self.assertEqual(guest_result["status"], "no_results")
 
 
 class DJAustinFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):

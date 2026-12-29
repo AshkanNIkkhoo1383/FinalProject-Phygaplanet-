@@ -215,3 +215,11 @@
     transition-duration: .01ms !important;
   }
 }
+
+/* Draft result labels in the DJ Austin staff preview. */
+.memory-workspace .music-draft-pill {
+  align-self: flex-start;
+  color: #ffe99b;
+  border-color: rgba(255, 230, 109, .34);
+  background: rgba(255, 230, 109, .09);
+}

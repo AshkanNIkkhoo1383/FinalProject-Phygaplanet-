@@ -89,6 +89,13 @@
   {% endblock %}
 
   <main id="main-content" class="page-shell">
+    {% if user.is_authenticated and user.is_staff %}
+      <div class="music-preview-banner" role="status">
+        <span class="preview-banner-icon" aria-hidden="true">✦</span>
+        <div><strong>حالت پیش‌نمایش مدیریتی فعال است</strong><small>آهنگ‌های آزمایشی در این حساب نمایش داده می‌شوند؛ محتوای Draft برای کاربران عمومی منتشر نیست و پخش/دانلود آن غیرفعال می‌ماند.</small></div>
+        <span class="preview-banner-count">STAFF PREVIEW</span>
+      </div>
+    {% endif %}
     {% if messages %}<div class="container" aria-live="polite">{% for message in messages %}<p class="shop-flash-message">{{ message }}</p>{% endfor %}</div>{% endif %}
     {% block content %}{% endblock %}
   </main>

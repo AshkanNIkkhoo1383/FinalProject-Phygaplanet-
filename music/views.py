@@ -60,6 +60,21 @@ def _published_songs():
     )
 
 
+def _catalog_statuses(request):
+    """Draft records are visible only to authenticated staff in the music UI."""
+    if request.user.is_authenticated and request.user.is_staff:
+        return (PUBLISHED, Song.Status.DRAFT)
+    return (PUBLISHED,)
+
+
+def _catalog_songs(request):
+    return (
+        Song.objects.filter(status__in=_catalog_statuses(request))
+        .select_related("album")
+        .prefetch_related("artists", "genres")
+    )
+
+
 def _popular_songs(queryset=None):
     queryset = queryset if queryset is not None else _published_songs()
     return (
@@ -75,13 +90,14 @@ def _popular_songs(queryset=None):
 
 
 def music_home(request):
-    songs = _published_songs()
+    visible_statuses = _catalog_statuses(request)
+    songs = _catalog_songs(request)
     context = {
         "genres": Genre.objects.all(),
         "new_songs": songs.order_by("-release_date", "-created_at")[:8],
         "popular_songs": _popular_songs(songs)[:8],
         "featured_artists": (
-            Artist.objects.filter(songs__status=PUBLISHED)
+            Artist.objects.filter(songs__status__in=visible_statuses)
             .distinct()
             .order_by("name")[:6]
         ),
@@ -91,7 +107,7 @@ def music_home(request):
 
 
 def song_list(request, genre_id=None):
-    songs = _published_songs()
+    songs = _catalog_songs(request)
     selected_genre = None
     if genre_id is not None:
         selected_genre = get_object_or_404(Genre, pk=genre_id)
@@ -137,33 +153,37 @@ def song_list(request, genre_id=None):
 
 
 def song_detail(request, slug):
-    song = get_object_or_404(_published_songs(), slug=slug)
-    record_interaction(request, song, MusicInteraction.Event.VIEW)
+    song = get_object_or_404(_catalog_songs(request), slug=slug)
+    if song.status == PUBLISHED:
+        record_interaction(request, song, MusicInteraction.Event.VIEW)
     match = calculate_music_match(request.user, song)
 
     song_genres = list(song.genres.all())
-    related = _published_songs().none()
+    catalog_songs = _catalog_songs(request)
+    related = catalog_songs.none()
     if song_genres:
         related = (
-            _published_songs()
+            catalog_songs
             .filter(genres__in=song_genres)
             .exclude(pk=song.pk)
             .distinct()[:4]
         )
     if not related:
         related = (
-            _published_songs()
+            catalog_songs
             .exclude(pk=song.pk)
             .order_by("-release_date", "-created_at")[:4]
         )
 
     can_download = bool(
-        song.allow_download
+        song.status == PUBLISHED
+        and song.allow_download
         and song.rights_status in DOWNLOADABLE_RIGHTS
         and song.audio_file
     )
     is_favorite = (
         request.user.is_authenticated
+        and song.status == PUBLISHED
         and FavoriteSong.objects.filter(user=request.user, song=song).exists()
     )
     context = {
@@ -172,7 +192,11 @@ def song_detail(request, slug):
         "related_songs": related,
         "genre_theme": resolve_genre_theme(song_genres),
         "can_download": can_download,
-        "can_stream": bool(song.audio_file and song.rights_status in DOWNLOADABLE_RIGHTS),
+        "can_stream": bool(
+            song.status == PUBLISHED
+            and song.audio_file
+            and song.rights_status in DOWNLOADABLE_RIGHTS
+        ),
         "is_favorite": is_favorite,
         "page_title": song.title,
     }
@@ -410,9 +434,14 @@ def song_download(request, slug):
 
 
 def artist_list(request):
+    visible_statuses = _catalog_statuses(request)
     artists = (
-        Artist.objects.filter(songs__status=PUBLISHED)
-        .annotate(published_song_count=Count("songs", filter=Q(songs__status=PUBLISHED), distinct=True))
+        Artist.objects.filter(songs__status__in=visible_statuses)
+        .annotate(catalog_song_count=Count(
+            "songs",
+            filter=Q(songs__status__in=visible_statuses),
+            distinct=True,
+        ))
         .distinct()
         .order_by("name")
     )
@@ -426,15 +455,24 @@ def artist_list(request):
 
 
 def artist_detail(request, pk):
-    artist = get_object_or_404(Artist, pk=pk)
-    songs = _published_songs().filter(artists=artist).order_by("title")
+    visible_statuses = _catalog_statuses(request)
+    artist = get_object_or_404(
+        Artist.objects.filter(songs__status__in=visible_statuses).distinct(),
+        pk=pk,
+    )
+    songs = _catalog_songs(request).filter(artists=artist).order_by("title")
     return render(request, "music/artist_detail.html", {"artist": artist, "songs": songs})
 
 
 def album_list(request):
+    visible_statuses = _catalog_statuses(request)
     albums = (
-        Album.objects.filter(songs__status=PUBLISHED)
-        .annotate(published_song_count=Count("songs", filter=Q(songs__status=PUBLISHED), distinct=True))
+        Album.objects.filter(songs__status__in=visible_statuses)
+        .annotate(catalog_song_count=Count(
+            "songs",
+            filter=Q(songs__status__in=visible_statuses),
+            distinct=True,
+        ))
         .distinct()
         .prefetch_related("artists")
         .order_by("-release_date", "title")
@@ -449,8 +487,12 @@ def album_list(request):
 
 
 def album_detail(request, pk):
-    album = get_object_or_404(Album.objects.prefetch_related("artists"), pk=pk)
-    songs = _published_songs().filter(album=album).order_by("track_number", "title")
+    visible_statuses = _catalog_statuses(request)
+    album = get_object_or_404(
+        Album.objects.filter(songs__status__in=visible_statuses).prefetch_related("artists").distinct(),
+        pk=pk,
+    )
+    songs = _catalog_songs(request).filter(album=album).order_by("track_number", "title")
     return render(request, "music/album_detail.html", {"album": album, "songs": songs})
 
 

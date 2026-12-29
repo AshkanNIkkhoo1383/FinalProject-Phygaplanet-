@@ -13,14 +13,17 @@ def song_detail_url(song):
         return fallback.format(slug=song.slug)
 
 
-def serialize_song_cards(song_ids, recommendation_map=None):
+def serialize_song_cards(song_ids, recommendation_map=None, include_drafts=False):
     recommendation_map = recommendation_map or {}
     ordered_ids = list(dict.fromkeys(song_ids or []))
     if not ordered_ids:
         return []
+    visible_statuses = [Song.Status.PUBLISHED]
+    if include_drafts:
+        visible_statuses.append(Song.Status.DRAFT)
     songs = Song.objects.filter(
         pk__in=ordered_ids,
-        status=Song.Status.PUBLISHED,
+        status__in=visible_statuses,
     ).select_related("album").prefetch_related("artists", "genres")
     by_id = {song.pk: song for song in songs}
     cards = []
@@ -39,6 +42,7 @@ def serialize_song_cards(song_ids, recommendation_map=None):
         cards.append({
             "id": song.pk,
             "title": song.title,
+            "status": song.status,
             "artists": [artist.name for artist in song.artists.all()],
             "genres": [genre.name for genre in song.genres.all()],
             "cover_url": cover_url,

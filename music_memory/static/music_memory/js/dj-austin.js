@@ -71,6 +71,12 @@
       const artist = document.createElement("small");
       artist.textContent = Array.isArray(song.artists) ? song.artists.join("، ") : "";
       body.append(title, artist);
+      if (song.status === "draft") {
+        const preview = document.createElement("span");
+        preview.className = "music-draft-pill";
+        preview.textContent = "پیش‌نمایش آزمایشی · منتشرنشده";
+        body.appendChild(preview);
+      }
       if (Number.isFinite(song.match_score)) {
         const match = document.createElement("span");
         match.className = "match-score";

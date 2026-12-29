@@ -8,7 +8,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from music.forms import UserMusicProfileForm
-from music.models import Artist, Genre, Song
+from music.models import Album, Artist, Genre, Song
 from music.models_extra import FavoriteSong, MusicInteraction, Playlist, PlaylistSong, UserMusicProfile
 from music.services.genre_themes import resolve_genre_theme
 from music.services.personality import calculate_music_match
@@ -176,6 +176,93 @@ class MusicProfileAndPlaylistTests(MusicTestDataMixin, TestCase):
         entry = PlaylistSong.objects.create(playlist=playlist, song=self.song)
         playlist.refresh_from_db()
         self.assertGreaterEqual(playlist.updated_at, entry.added_at)
+
+
+
+
+class MusicStaffDraftPreviewTests(TestCase):
+    def setUp(self):
+        self.staff_user = get_user_model().objects.create_user(
+            username="music-staff-preview",
+            email="music-staff-preview@example.test",
+            password="safe-test-password-789",
+            is_staff=True,
+        )
+        self.artist = Artist.objects.create(name="Preview Artist")
+        self.genre = Genre.objects.create(name="Preview Genre")
+        self.album = Album.objects.create(title="Preview Album")
+        self.album.artists.add(self.artist)
+        self.draft_song = Song.objects.create(
+            title="Draft Preview Track",
+            album=self.album,
+            status=Song.Status.DRAFT,
+            rights_status=Song.RightsStatus.UNKNOWN,
+            allow_download=False,
+        )
+        self.draft_song.artists.add(self.artist)
+        self.draft_song.genres.add(self.genre)
+
+    def test_staff_can_see_draft_catalog_across_music_pages(self):
+        self.client.force_login(self.staff_user)
+
+        home = self.client.get(reverse("music:home"))
+        songs = self.client.get(reverse("music:song_list"))
+        artists = self.client.get(reverse("music:artist_list"))
+        albums = self.client.get(reverse("music:album_list"))
+        song_detail = self.client.get(
+            reverse("music:song_detail", args=[self.draft_song.slug])
+        )
+
+        self.assertContains(home, "Draft Preview Track")
+        self.assertContains(songs, "Draft Preview Track")
+        self.assertContains(artists, "Preview Artist")
+        self.assertContains(albums, "Preview Album")
+        self.assertEqual(song_detail.status_code, 200)
+        self.assertContains(song_detail, "حالت پیش‌نمایش مدیریتی فعال است")
+        self.assertContains(song_detail, "این آهنگ در حالت پیش‌نمایش است")
+
+    def test_non_staff_users_cannot_see_or_open_draft_catalog(self):
+        for url in (
+            reverse("music:home"),
+            reverse("music:song_list"),
+            reverse("music:artist_list"),
+            reverse("music:album_list"),
+        ):
+            self.assertNotContains(
+                self.client.get(url),
+                "Draft Preview Track",
+            )
+        detail = self.client.get(
+            reverse("music:song_detail", args=[self.draft_song.slug])
+        )
+        self.assertEqual(detail.status_code, 404)
+
+    def test_draft_tracks_remain_unplayable_and_undownloadable_for_staff(self):
+        self.client.force_login(self.staff_user)
+
+        detail = self.client.get(
+            reverse("music:song_detail", args=[self.draft_song.slug])
+        )
+        self.assertNotContains(detail, "js-play-song")
+        self.assertContains(detail, "پخش برای این آهنگ در دسترس نیست")
+        self.assertEqual(
+            self.client.post(
+                reverse("music:track_play", args=[self.draft_song.slug])
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("music:song_stream", args=[self.draft_song.slug])
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse("music:song_download", args=[self.draft_song.slug])
+            ).status_code,
+            404,
+        )
 
 
 class MusicThemeTests(TestCase):

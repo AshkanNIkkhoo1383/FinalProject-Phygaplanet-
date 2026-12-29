@@ -36,6 +36,9 @@ Rules:
 9. Do not claim that a song is downloadable. Download permissions are enforced by
    the music application, not by this chat response.
 10. If unsure, be transparent instead of guessing.
+11. Draft catalog entries are staff-preview data only. When present in context,
+    clearly tell staff that the track is unpublished and do not claim it can be played
+    or downloaded.
 """
 
     @staticmethod
@@ -44,6 +47,7 @@ Rules:
         return {
             "id": song.pk,
             "title": song.title,
+            "catalog_status": song.status,
             "artists": [artist.name for artist in song.artists.all()],
             "album": song.album.title if song.album_id and song.album else "",
             "genres": [genre.name for genre in song.genres.all()],
@@ -57,6 +61,27 @@ Rules:
             "language": song.language_code,
             "retrieval_score": round(float(score), 4),
         }
+
+    @staticmethod
+    def _merge_song_hits(*ranked_lists, limit=6):
+        """Merge public and staff-preview hits without duplicating songs."""
+        best_by_song = {}
+        for ranked_list in ranked_lists:
+            for score, memory in ranked_list:
+                song_id = getattr(memory, "song_id", None)
+                if song_id is None:
+                    song_id = getattr(getattr(memory, "song", None), "pk", None)
+                if song_id is None:
+                    continue
+                previous = best_by_song.get(song_id)
+                if previous is None or float(score) > float(previous[0]):
+                    best_by_song[song_id] = (score, memory)
+        merged = sorted(
+            best_by_song.values(),
+            key=lambda item: float(item[0]),
+            reverse=True,
+        )
+        return merged[:max(1, int(limit))]
 
     @staticmethod
     def _profile_has_signal(user):
@@ -148,11 +173,24 @@ Rules:
             query_vector = []
             retrieval_mode = "lexical_fallback"
 
-        song_hits = MusicRetriever.search_songs(
+        published_song_hits = MusicRetriever.search_songs(
             query_vector,
             top_k=6,
             query_text=query,
         )
+        if getattr(user, "is_authenticated", False) and getattr(user, "is_staff", False):
+            draft_song_hits = MusicRetriever.search_draft_songs_for_admin(
+                query_vector,
+                top_k=6,
+                query_text=query,
+            )
+            song_hits = cls._merge_song_hits(
+                published_song_hits,
+                draft_song_hits,
+                limit=6,
+            )
+        else:
+            song_hits = published_song_hits
         knowledge_hits = MusicRetriever.search_knowledge(
             query_vector,
             top_k=4,

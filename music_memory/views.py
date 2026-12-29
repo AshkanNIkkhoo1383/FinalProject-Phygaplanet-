@@ -111,7 +111,11 @@ def chat_message(request):
         item["song_id"]: item for item in result.get("recommendations", [])
     }
     songs = serialize_song_cards(
-        result.get("song_ids", []), recommendation_map=recommendation_map
+        result.get("song_ids", []),
+        recommendation_map=recommendation_map,
+        include_drafts=bool(
+            request.user.is_authenticated and request.user.is_staff
+        ),
     )
     return JsonResponse({
         "status": result.get("status", "ok"),

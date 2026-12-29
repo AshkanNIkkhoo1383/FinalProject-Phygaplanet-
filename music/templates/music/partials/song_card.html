@@ -10,6 +10,9 @@
         {% if song.is_explicit %}<span class="explicit-badge" aria-label="محتوای صریح">E</span>{% endif %}
     </a>
     <div class="song-card-body">
+        {% if user.is_authenticated and user.is_staff and song.status == "draft" %}
+            <span class="music-draft-pill">پیش‌نمایش آزمایشی · منتشرنشده</span>
+        {% endif %}
         <div class="song-card-title"><a href="{% url 'music:song_detail' song.slug %}">{{ song.title }}</a></div>
         <div class="song-card-artist">
             {% for artist in song.artists.all %}
@@ -21,7 +24,7 @@
             {% if song.duration_seconds %}<span>{{ song.duration_seconds|floatformat:0 }} ثانیه</span>{% endif %}
         </div>
         <div class="song-card-actions">
-            {% if song.audio_file and song.rights_status != "unknown" %}<button
+            {% if song.status == "published" and song.audio_file and song.rights_status != "unknown" %}<button
                 type="button"
                 class="button button-small js-play-song"
                 data-audio-url="{% url 'music:song_stream' song.slug %}"

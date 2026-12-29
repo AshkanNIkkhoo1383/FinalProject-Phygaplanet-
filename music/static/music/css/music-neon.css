@@ -529,3 +529,61 @@ body.shop-site.music-site {
     transition-duration: .01ms !important;
   }
 }
+
+/* Clearly marked staff-only catalog preview for unpublished demo tracks. */
+.music-preview-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 13px 16px;
+  border: 1px solid rgba(53, 237, 255, .34);
+  border-radius: 14px;
+  background: linear-gradient(100deg, rgba(53, 237, 255, .09), rgba(182, 92, 255, .12), rgba(255, 63, 159, .08));
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .18), 0 0 18px rgba(53, 237, 255, .06);
+}
+.music-preview-banner .preview-banner-icon {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(53, 237, 255, .34);
+  border-radius: 10px;
+  color: var(--teal);
+  background: rgba(53, 237, 255, .1);
+  font-size: 19px;
+  text-shadow: 0 0 12px rgba(53, 237, 255, .5);
+}
+.music-preview-banner > div { min-width: 0; flex: 1; }
+.music-preview-banner strong,
+.music-preview-banner small { display: block; }
+.music-preview-banner strong { color: #fff; font-size: 12px; }
+.music-preview-banner small { margin-top: 3px; color: #c5b7d8; font-size: 10px; line-height: 1.8; }
+.music-preview-banner .preview-banner-count {
+  flex: 0 0 auto;
+  color: var(--teal);
+  font: 900 9px Inter, sans-serif;
+  letter-spacing: 1px;
+  white-space: nowrap;
+}
+.music-detail-preview { margin-top: 0; }
+.music-draft-pill {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin-bottom: 8px;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 230, 109, .34);
+  border-radius: 999px;
+  color: #ffe99b;
+  background: rgba(255, 230, 109, .09);
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.6;
+}
+@media (max-width: 600px) {
+  .music-preview-banner { align-items: flex-start; gap: 9px; padding: 11px; }
+  .music-preview-banner .preview-banner-count { display: none; }
+  .music-preview-banner small { font-size: 9px; }
+}
