@@ -95,9 +95,29 @@ def classify_smalltalk(message):
     return None
 
 
-def smalltalk_reply(intent, assistant):
-    """Return a short Persian response for one of the known assistant personas."""
+_EN_REPLIES = {
+    "mike": {
+        "greeting": "Hey! Welcome 😊 I'm Mike. What kind of music memorabilia are you looking for today — a mug, poster, album, or something else?",
+        "wellbeing": "I'm doing well, thanks! Ready to help you find a great music collectible. How are you?",
+        "thanks": "You're welcome! I'm here whenever you need help finding the right music collectible.",
+        "farewell": "See you! Come back whenever you're ready to discover your next music keepsake. 👋",
+    },
+    "dj_austin": {
+        "greeting": "Hey! 🎧 Welcome to the PhygaPlanet music universe. What are you in the mood to listen to today?",
+        "wellbeing": "I'm great, thanks! Ready to discover some good music with you. How are you feeling today?",
+        "thanks": "You're welcome! Tell me whenever you're ready to explore a genre or a new sound. 🎶",
+        "farewell": "See you! Hope your day has a great soundtrack. Come back anytime. 👋",
+    },
+}
+
+
+def smalltalk_reply(intent, assistant, message=""):
+    """Return a short response in the language used by the user."""
     if intent not in _PHRASE_GROUPS:
         return None
     assistant_key = "dj_austin" if assistant in {"dj_austin", "austin"} else "mike"
+    has_persian = bool(re.search(r"[\\u0600-\\u06FF]", str(message or "")))
+    has_latin = bool(re.search(r"[A-Za-z]", str(message or "")))
+    if has_latin and not has_persian:
+        return _EN_REPLIES[assistant_key][intent]
     return _REPLIES[assistant_key][intent]
