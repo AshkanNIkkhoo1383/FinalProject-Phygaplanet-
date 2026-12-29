@@ -191,8 +191,6 @@ class OrderPaymentFlowTests(TestCase):
     def test_guest_can_pay_only_from_the_order_session(self):
         client = Client()
         session = client.session
-        session.create()
-        session.save()
         order = self.make_order(session_key=session.session_key, quantity=1)
 
         response = client.post(
@@ -208,8 +206,6 @@ class OrderPaymentFlowTests(TestCase):
         order = self.make_order(session_key="original-order-session", quantity=1)
         other_client = Client()
         session = other_client.session
-        session.create()
-        session.save()
 
         response = other_client.post(
             reverse("orders:pay_test", kwargs={"tracking_token": order.tracking_token})
