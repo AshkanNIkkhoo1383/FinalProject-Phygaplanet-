@@ -336,3 +336,181 @@
   }
   .memory-workspace .conversation .message { max-width: 98%; }
 }
+
+
+/* Final DJ Austin chat layout and palette overrides. */
+#dj-austin-app .chat-panel {
+  height: min(690px, calc(100vh - 225px));
+  min-height: 535px;
+  overflow: hidden;
+  gap: 0;
+}
+#dj-austin-app .chat-heading {
+  flex: 0 0 auto;
+}
+#dj-austin-app .chat-toolbar {
+  flex: 0 0 auto;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 2px;
+  padding: 0 2px;
+}
+#dj-austin-app .chat-toolbar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #a99bbd;
+  font-size: 10px;
+  font-weight: 700;
+}
+#dj-austin-app .chat-toolbar-label span {
+  color: var(--teal);
+  text-shadow: 0 0 12px rgba(53, 237, 255, .45);
+}
+#dj-austin-app .delete-conversation-form {
+  margin: 0;
+  padding: 0;
+}
+#dj-austin-app .delete-conversation-button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 63, 159, .34);
+  border-radius: 999px;
+  background: linear-gradient(110deg, rgba(255, 63, 159, .13), rgba(53, 237, 255, .055));
+  color: #ffc0dc;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+#dj-austin-app .delete-conversation-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#dj-austin-app .delete-conversation-button:hover {
+  transform: translateY(-1px);
+  border-color: var(--pink);
+  background: linear-gradient(110deg, rgba(255, 63, 159, .22), rgba(53, 237, 255, .09));
+  box-shadow: 0 0 17px rgba(255, 63, 159, .16), 0 0 14px rgba(53, 237, 255, .07);
+}
+#dj-austin-app .delete-conversation-button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+#dj-austin-app .conversation {
+  flex: 1 1 0;
+  min-height: 245px;
+  max-height: none;
+  height: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 9px;
+  margin-top: 8px;
+  border: 1px solid rgba(53, 237, 255, .11);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(8, 5, 20, .36), rgba(14, 8, 28, .2));
+  scrollbar-width: thin;
+  scrollbar-color: rgba(53, 237, 255, .38) transparent;
+}
+#dj-austin-app .conversation > .message {
+  display: flex;
+  align-items: flex-start;
+  width: fit-content;
+  max-width: min(94%, 760px);
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #f3eafd !important;
+  font-size: inherit !important;
+  box-shadow: none !important;
+}
+#dj-austin-app .conversation > .assistant-message {
+  align-self: flex-end;
+}
+#dj-austin-app .conversation > .user-message {
+  align-self: flex-start;
+  flex-direction: row-reverse;
+}
+#dj-austin-app .conversation .message-bubble {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 11px 15px;
+  overflow-wrap: anywhere;
+  border: 1px solid rgba(53, 237, 255, .21);
+  border-radius: 15px 4px 15px 15px;
+  background: linear-gradient(145deg, #211832, #171126) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .2);
+}
+#dj-austin-app .conversation .user-message .message-bubble {
+  border-color: rgba(255, 63, 159, .34);
+  border-radius: 4px 15px 15px 15px;
+  background: linear-gradient(145deg, rgba(255, 63, 159, .17), rgba(87, 34, 91, .32)) !important;
+}
+#dj-austin-app .conversation .message-bubble p {
+  margin: 0;
+  color: #f3eafd !important;
+  font-size: 12px;
+  line-height: 2;
+  text-align: start;
+  direction: auto;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+#dj-austin-app .suggestion-row {
+  flex: 0 0 auto;
+  margin: 12px 0 10px;
+}
+#dj-austin-app .composer,
+#dj-austin-app .composer-note {
+  flex: 0 0 auto;
+}
+#dj-austin-app .composer textarea {
+  min-height: 44px;
+  max-height: 132px;
+  resize: none;
+  overflow-y: hidden;
+  direction: auto;
+  unicode-bidi: plaintext;
+}
+@media (max-width: 950px) {
+  #dj-austin-app .chat-panel {
+    height: min(720px, calc(100vh - 220px));
+    min-height: 560px;
+  }
+}
+@media (max-width: 620px) {
+  #dj-austin-app .chat-panel {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  #dj-austin-app .chat-toolbar {
+    margin-top: 9px;
+  }
+  #dj-austin-app .conversation {
+    min-height: 340px;
+    max-height: 460px;
+    flex: 0 1 auto;
+  }
+  #dj-austin-app .delete-conversation-button {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+}

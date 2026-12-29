@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -579,3 +580,49 @@ class DJAustinSmalltalkRegressionTests(SimpleTestCase):
         self.assertIsNone(classify_smalltalk("سلام، یه آهنگ آروم معرفی کن"))
         self.assertIsNone(classify_smalltalk("سلام، یه ماگ آبی می‌خوام"))
 
+
+
+
+class DJAustinResponseLanguageTests(SimpleTestCase):
+    def _system_prompt_for(self, query):
+        document = SimpleNamespace(
+            title="راهنمای موسیقی",
+            knowledge_type="guide",
+            source="test",
+        )
+        chunk = SimpleNamespace(document=document, content="راهنمای آزمایشی برای پیشنهاد موسیقی.")
+        with (
+            patch("music_memory.services.dj_austin.MusicScopeGuard.classify",
+                  return_value={"decision": "in_scope", "reason": "test"}),
+            patch("music_memory.services.dj_austin.EmbeddingService.encode_query",
+                  return_value=[0.1, 0.2]),
+            patch("music_memory.services.dj_austin.MusicRetriever.search_songs",
+                  return_value=[]),
+            patch("music_memory.services.dj_austin.MusicRetriever.search_knowledge",
+                  return_value=[(0.9, chunk)]),
+            patch.object(DJAustinRAG, "_profile_has_signal", return_value=False),
+            patch("music_memory.services.dj_austin.MusicRecommendationService.has_personalization_signal",
+                  return_value=False),
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat",
+                  return_value="پاسخ آزمایشی") as llm_chat,
+        ):
+            result = DJAustinRAG.answer(
+                query=query,
+                user=None,
+                history=[],
+                session_key="language-test-session",
+            )
+
+        self.assertEqual(result["status"], "ok")
+        messages = llm_chat.call_args.args[0]
+        return messages[0]["content"]
+
+    def test_persian_message_forces_persian_natural_language_response(self):
+        system_prompt = self._system_prompt_for("یک آهنگ جاز آرام معرفی کن")
+        self.assertIn("الزام قطعی زبان پاسخ", system_prompt)
+        self.assertIn("فقط به فارسی روان", system_prompt)
+        self.assertIn("never English", system_prompt.lower())
+
+    def test_english_message_keeps_english_response_language(self):
+        system_prompt = self._system_prompt_for("Recommend a calm jazz song")
+        self.assertIn("Mandatory response language: English", system_prompt)

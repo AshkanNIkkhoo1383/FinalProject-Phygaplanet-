@@ -3,8 +3,8 @@
 {% block title %}DJ Austin | حافظه موسیقی PhygaPlanet{% endblock %}
 {% block announcement_text %}DJ Austin آماده است؛ حال‌وهوایت را توصیف کن تا موسیقی مناسب را پیدا کنیم.{% endblock %}
 {% block extra_css %}{{ block.super }}
-<link rel="stylesheet" href="{% static 'music_memory/css/dj-austin.css' %}">
-<link rel="stylesheet" href="{% static 'music_memory/css/dj-austin-neon.css' %}">
+<link rel="stylesheet" href="{% static 'music_memory/css/dj-austin.css' %}?v=20261230-2">
+<link rel="stylesheet" href="{% static 'music_memory/css/dj-austin-neon.css' %}?v=20261230-2">
 {% endblock %}
 {% block section_navigation %}
 <nav class="music-subnav" aria-label="بخش‌های موسیقی">
@@ -21,7 +21,6 @@
 {% block content %}
 <div class="memory-workspace" id="dj-austin-app"
      data-chat-endpoint="{% url 'music_memory:chat_message' %}"
-     data-delete-endpoint="{% url 'music_memory:delete_conversation' public_id=conversation.public_id %}"
      data-conversation-id="{{ conversation.public_id }}">
   <section class="chat-panel" aria-label="گفت‌وگو با دی‌جی آستین">
     <div class="chat-heading">
@@ -30,14 +29,22 @@
         <h1>بزن بریم موسیقی کشف کنیم!</h1>
         <p>توصیف آهنگی که دنبالش هستی یا حال‌وهوای الانت رو برام بگو.</p>
       </div>
-      <div class="chat-heading-actions">
-        <button type="button" class="delete-conversation-button" id="delete-conversation-button"
-                aria-label="پاک کردن کل گفت‌وگوی فعلی" title="پاک کردن کل گفت‌وگوی فعلی">
-          <span aria-hidden="true">⌫</span>
-          <span class="delete-label">پاک کردن گفت‌وگو</span>
+      <span class="sound-symbol" aria-hidden="true">♫</span>
+    </div>
+
+    <div class="chat-toolbar">
+      <span class="chat-toolbar-label"><span aria-hidden="true">♫</span> گفت‌وگوی فعلی</span>
+      <form class="delete-conversation-form" method="post"
+            action="{% url 'music_memory:delete_conversation' public_id=conversation.public_id %}"
+            onsubmit="return window.confirm('تمام پیام‌های این گفت‌وگو برای همیشه پاک می‌شوند. ادامه می‌دهی؟');">
+        {% csrf_token %}
+        <button type="submit" class="delete-conversation-button">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v5m4-5v5"/>
+          </svg>
+          <span>پاک کردن گفت‌وگو</span>
         </button>
-        <span class="sound-symbol" aria-hidden="true">♫</span>
-      </div>
+      </form>
     </div>
 
     <div class="conversation" id="conversation" aria-live="polite">
@@ -60,8 +67,6 @@
         </div>
       {% endfor %}
     </div>
-    <p class="chat-status" id="chat-status" role="status" aria-live="polite" hidden></p>
-
     <div class="suggestion-row" aria-label="شروع سریع">
       <button type="button" class="suggestion-chip">یه آهنگ آروم برای شب می‌خوام</button>
       <button type="button" class="suggestion-chip">یه موزیک پرانرژی برای ورزش</button>
@@ -71,7 +76,7 @@
     <form class="composer" id="chat-form">
       {% csrf_token %}
       <label class="sr-only" for="chat-input">پیام به DJ Austin</label>
-      <textarea id="chat-input" name="message" rows="1" maxlength="2000"
+      <textarea id="chat-input" name="message" rows="1" maxlength="2000" dir="auto"
                 placeholder="مثلاً یه آهنگ شبیه بارون شب، با پیانو و صدای آروم..." required></textarea>
       <button type="submit" id="send-button" aria-label="ارسال پیام"><span>➤</span></button>
     </form>
@@ -106,5 +111,5 @@
 {{ initial_messages|json_script:"initial-chat-data" }}
 {% endblock %}
 {% block extra_js %}{{ block.super }}
-<script src="{% static 'music_memory/js/dj-austin.js' %}" defer></script>
+<script src="{% static 'music_memory/js/dj-austin.js' %}?v=20261230-2" defer></script>
 {% endblock %}

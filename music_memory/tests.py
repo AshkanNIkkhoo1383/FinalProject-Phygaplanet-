@@ -93,11 +93,13 @@ class MusicConversationAPITests(TestCase):
             reverse(
                 "music_memory:delete_conversation",
                 kwargs={"public_id": self.conversation.public_id},
-            )
+            ),
+            follow=True,
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json()["status"], "deleted")
+        self.assertTrue(response.redirect_chain)
+        self.assertEqual(response.redirect_chain[0][0], reverse("music_memory:chat"))
         self.assertFalse(
             MusicConversation.objects.filter(pk=self.conversation.pk).exists()
         )
@@ -117,3 +119,11 @@ class MusicConversationAPITests(TestCase):
         self.assertTrue(
             MusicConversation.objects.filter(pk=self.conversation.pk).exists()
         )
+
+
+    def test_chat_page_contains_native_csrf_protected_delete_form(self):
+        response = self.client.get(reverse("music_memory:chat"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'class="delete-conversation-form"')
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.assertContains(response, 'type="submit" class="delete-conversation-button"')
