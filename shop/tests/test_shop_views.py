@@ -85,6 +85,57 @@ class ShopPageTests(TestCase):
         self.product.refresh_from_db()
         self.assertEqual(self.product.view_count, 1)
 
+    def test_product_view_dwell_is_attached_to_the_exact_view_event(self):
+        self.client.get(
+            reverse("shop:product_detail", kwargs={"slug": self.product.slug})
+        )
+        event = ProductInteraction.objects.get(
+            product=self.product,
+            event_type="view",
+        )
+
+        response = self.client.post(
+            reverse("shop:track_view_dwell"),
+            data=(
+                '{"product_id": %s, "interaction_id": %s, '
+                '"dwell_time_seconds": 47}'
+            ) % (self.product.pk, event.pk),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        event.refresh_from_db()
+        self.assertEqual(event.dwell_time_seconds, 47)
+
+    def test_view_dwell_cannot_update_another_session_event(self):
+        from django.test import Client
+
+        other_client = Client()
+        other_client.get(reverse("shop:home"))
+        other_session = other_client.session.session_key
+        event = ProductInteraction.objects.create(
+            user=None,
+            product=self.product,
+            event_type="view",
+            source="direct",
+            session_key=other_session,
+            dwell_time_seconds=5,
+        )
+
+        response = self.client.post(
+            reverse("shop:track_view_dwell"),
+            data=(
+                '{"product_id": %s, "interaction_id": %s, '
+                '"dwell_time_seconds": 90}'
+            ) % (self.product.pk, event.pk),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        event.refresh_from_db()
+        self.assertEqual(event.dwell_time_seconds, 5)
+        self.assertFalse(response.json()["recorded"])
+
     def test_cart_interaction_records_event(self):
         response = self.client.post(
             reverse("shop:track_cart"),
