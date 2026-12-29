@@ -58,6 +58,13 @@ class ShopScopeGuardRegressionTests(SimpleTestCase):
             ShopScopeGuard._is_obvious_shop_request("بهترین آلبوم راک کدام است؟")
         )
 
+    def test_music_streaming_availability_is_not_a_shop_intent(self):
+        self.assertFalse(
+            ShopScopeGuard._is_obvious_shop_request(
+                "بهترین آلبوم موجود در Spotify برای گوش دادن کدام است؟"
+            )
+        )
+
     def test_generic_product_without_shopping_intent_is_not_fast_pathed(self):
         self.assertFalse(
             ShopScopeGuard._is_obvious_shop_request("این محصول چه کاربردی دارد؟")
