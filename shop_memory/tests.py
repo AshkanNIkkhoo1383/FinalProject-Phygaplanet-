@@ -264,6 +264,17 @@ class MikeSmalltalkRegressionTests(SimpleTestCase):
         )
         self.assertEqual(requested["key"], "white")
 
+    def test_positive_color_after_a_negated_color_is_selected(self):
+        requested = MikeRAG._infer_requested_color(
+            "ماگ آبی نمی‌خوام، سفید می‌خوام"
+        )
+        self.assertEqual(requested["key"], "white")
+
+    def test_requested_color_is_not_selected_when_the_only_mention_is_negated(self):
+        self.assertIsNone(
+            MikeRAG._infer_requested_color("ماگ آبی نمی‌خوام")
+        )
+
     def test_persian_color_shade_is_recognized(self):
         requested = MikeRAG._infer_requested_color("یه ماگ سبز لیمویی می‌خوام")
         self.assertEqual(requested["key"], "lime_green")
