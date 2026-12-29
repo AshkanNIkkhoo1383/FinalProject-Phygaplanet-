@@ -51,6 +51,9 @@ Rules:
     its actual recorded attribute. Do not mix alternatives with matching results.
 14. If a requested attribute is missing from the product data, say that it is
     not verified; do not infer it from the image, product name, or context.
+15. A product with in_stock=false is not currently purchasable. Never describe
+    it as available; clearly say it is out of stock and prefer an in-stock
+    alternative when one is supported by the structured product data.
 """
 
     IN_SCOPE_DECISIONS = {"in_scope", "in_scope_shop", "shop"}
