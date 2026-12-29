@@ -10,17 +10,10 @@ from django.views.decorators.http import require_GET, require_POST
 
 from orders.models import Order, OrderStatusHistory
 from shop.services.catalog import to_display_money
+from orders.services.status import allowed_order_statuses
 
 
 LOGIN_URL = "/admin/login/"
-PAID_PROGRESS_STATUSES = (
-    Order.Status.PROCESSING,
-    Order.Status.PREPARING,
-    Order.Status.SHIPPED,
-    Order.Status.DELIVERED,
-    Order.Status.CANCELLED,
-)
-
 
 def _paginate(request, queryset, per_page=15):
     return Paginator(queryset, per_page).get_page(request.GET.get("page"))
@@ -142,18 +135,11 @@ def order_detail(request, pk):
             "تومان" if item.currency_code.upper() == "IRR" else item.currency_code
         )
 
-    if order.payment_status == Order.PaymentStatus.PAID:
-        status_choices = [
-            choice for choice in Order.Status.choices
-            if choice[0] in PAID_PROGRESS_STATUSES
-        ]
-    elif order.status == Order.Status.PENDING_PAYMENT:
-        status_choices = [
-            choice for choice in Order.Status.choices
-            if choice[0] in (Order.Status.PENDING_PAYMENT, Order.Status.CANCELLED)
-        ]
-    else:
-        status_choices = [(Order.Status.CANCELLED, Order.Status.CANCELLED.label)]
+    allowed = set(allowed_order_statuses(order))
+    status_choices = [
+        choice for choice in Order.Status.choices
+        if choice[0] in allowed
+    ]
 
     return render(request, "orders/admin_panel/order_detail.html", {
         "order": order,
@@ -175,15 +161,7 @@ def update_order_status(request, pk):
     new_status = request.POST.get("status", "")
     note = request.POST.get("note", "").strip()[:500]
 
-    if order.payment_status == Order.PaymentStatus.PAID:
-        allowed_statuses = set(PAID_PROGRESS_STATUSES)
-    elif order.status == Order.Status.PENDING_PAYMENT:
-        allowed_statuses = {
-            Order.Status.PENDING_PAYMENT,
-            Order.Status.CANCELLED,
-        }
-    else:
-        allowed_statuses = {Order.Status.CANCELLED}
+    allowed_statuses = set(allowed_order_statuses(order))
 
     if new_status not in allowed_statuses:
         messages.error(
