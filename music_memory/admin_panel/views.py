@@ -54,10 +54,14 @@ def _pagination_query(request):
 def dashboard(request):
     recent_cutoff = timezone.now() - timedelta(days=7)
     song_count = Song.objects.count()
-    ready_count = MusicSongMemory.objects.filter(index_status=MusicSongMemory.IndexStatus.READY).count()
+    published_count = Song.objects.filter(status=Song.Status.PUBLISHED).count()
+    ready_count = MusicSongMemory.objects.filter(
+        song__status=Song.Status.PUBLISHED,
+        index_status=MusicSongMemory.IndexStatus.READY,
+    ).count()
     context = {
         "song_count": song_count,
-        "published_songs": Song.objects.filter(status=Song.Status.PUBLISHED).count(),
+        "published_songs": published_count,
         "draft_songs": Song.objects.filter(status=Song.Status.DRAFT).count(),
         "archived_songs": Song.objects.filter(status=Song.Status.ARCHIVED).count(),
         "artist_count": Artist.objects.count(),
@@ -68,8 +72,14 @@ def dashboard(request):
         "playlist_count": Playlist.objects.count(),
         "memory_count": MusicSongMemory.objects.count(),
         "ready_memories": ready_count,
-        "failed_memories": MusicSongMemory.objects.filter(index_status=MusicSongMemory.IndexStatus.FAILED).count(),
-        "pending_memories": MusicSongMemory.objects.filter(index_status=MusicSongMemory.IndexStatus.PENDING).count(),
+        "failed_memories": MusicSongMemory.objects.filter(
+            song__status=Song.Status.PUBLISHED,
+            index_status=MusicSongMemory.IndexStatus.FAILED,
+        ).count(),
+        "pending_memories": MusicSongMemory.objects.filter(
+            song__status=Song.Status.PUBLISHED,
+            index_status=MusicSongMemory.IndexStatus.PENDING,
+        ).count(),
         "knowledge_count": MusicKnowledgeDocument.objects.count(),
         "published_knowledge": MusicKnowledgeDocument.objects.filter(status=MusicKnowledgeDocument.Status.PUBLISHED).count(),
         "pending_chunks": MusicKnowledgeChunk.objects.filter(is_embedded=False).count(),
@@ -81,7 +91,7 @@ def dashboard(request):
         "recent_handoffs": MusicHumanHandoffRequest.objects.select_related("user").order_by("-created_at")[:5],
         "recent_knowledge": MusicKnowledgeDocument.objects.order_by("-updated_at")[:5],
         "recent_songs": Song.objects.prefetch_related("artists").order_by("-created_at")[:5],
-        "song_percent": round(ready_count * 100 / max(song_count, 1)),
+        "song_percent": round(ready_count * 100 / max(published_count, 1)),
     }
     return render(request, "music_memory/admin_panel/dashboard.html", context)
 
