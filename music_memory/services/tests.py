@@ -4,6 +4,8 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
+from shared.conversation_intents import classify_smalltalk
+
 from music.models import Artist, Genre, Song
 from music.models_extra import MusicInteraction
 from ..models import (
@@ -549,10 +551,7 @@ class DJAustinSmalltalkRegressionTests(SimpleTestCase):
         embed.assert_not_called()
 
     def test_greeting_prefix_does_not_hide_a_music_request(self):
-        self.assertIsNone(
-            __import__("shared.conversation_intents", fromlist=["classify_smalltalk"])
-            .classify_smalltalk("سلام، یه آهنگ آروم معرفی کن")
-        )
+        self.assertIsNone(classify_smalltalk("سلام، یه آهنگ آروم معرفی کن"))
         self.assertEqual(
             MusicScopeGuard.classify("سلام، یه آهنگ آروم معرفی کن")["decision"],
             "in_scope",
