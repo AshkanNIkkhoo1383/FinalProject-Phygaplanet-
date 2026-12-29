@@ -71,3 +71,13 @@ class MusicConversationAPITests(TestCase):
             )
         )
         self.assertEqual(response.status_code, 404)
+
+
+    def test_chat_api_rejects_non_object_json_payload(self):
+        response = self.client.post(
+            reverse("music_memory:chat_message"),
+            data="[]",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
