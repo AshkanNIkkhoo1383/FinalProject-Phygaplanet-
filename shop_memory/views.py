@@ -23,6 +23,7 @@ MAX_REQUEST_BODY_BYTES = 16 * 1024
 VALID_ROLES = {"user", "assistant"}
 VALID_STATUSES = {
     "answered",
+    "no_results",
     "human_handoff",
     "temporarily_unavailable",
     "invalid_request",
