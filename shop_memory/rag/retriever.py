@@ -33,7 +33,27 @@ class ShopRetriever:
     RRF_K = 60
     PRODUCT_FILTERS = {
         "artist_name", "product_type", "category", "currency_code",
-        "min_price", "max_price", "in_stock",
+        "min_price", "max_price", "in_stock", "color",
+    }
+    # Hard filters for user-requested colors. Blue includes common blue shades,
+    # while more specific requests (for example light_blue) remain narrower.
+    COLOR_FILTER_TERMS = {
+        "blue": ("آبی", "آبی روشن", "آبی تیره", "آبی آسمانی", "سرمه ای", "سرمه‌ای",
+                 "blue", "light blue", "dark blue", "sky blue", "navy"),
+        "light_blue": ("آبی روشن", "آبی آسمانی", "light blue", "sky blue"),
+        "navy": ("سرمه ای", "سرمه‌ای", "navy", "navy blue"),
+        "turquoise": ("فیروزه ای", "فیروزه‌ای", "turquoise", "teal"),
+        "white": ("سفید", "white", "ivory"),
+        "black": ("مشکی", "سیاه", "black"),
+        "red": ("قرمز", "سرخ", "red"),
+        "green": ("سبز", "green"),
+        "yellow": ("زرد", "yellow"),
+        "pink": ("صورتی", "pink"),
+        "purple": ("بنفش", "purple", "violet"),
+        "gray": ("خاکستری", "طوسی", "خاکستری", "gray", "grey"),
+        "brown": ("قهوه ای", "قهوه‌ای", "brown"),
+        "orange": ("نارنجی", "orange"),
+        "beige": ("بژ", "کرم", "beige", "cream"),
     }
 
     @classmethod
@@ -193,6 +213,32 @@ class ShopRetriever:
         category = filters.get("category")
         if category:
             queryset = queryset.filter(product__category__name__icontains=str(category)[:120])
+
+        requested_color = filters.get("color")
+        if requested_color:
+            color_key = cls._normalise_text(requested_color).replace(" ", "_")
+            color_terms = cls.COLOR_FILTER_TERMS.get(color_key)
+            if color_terms is None:
+                raise ValueError(f"Unsupported color filter: {requested_color}")
+            color_query = Q()
+            # Product specifications are the live source of truth. Memory
+            # attributes are included as an indexing fallback for legacy rows.
+            color_fields = (
+                "product__specifications__color",
+                "product__specifications__Color",
+                "product__specifications__colour",
+                "product__specifications__Colour",
+                "product__specifications__رنگ",
+                "extracted_attributes__color",
+                "extracted_attributes__Color",
+                "extracted_attributes__colour",
+                "extracted_attributes__Colour",
+                "extracted_attributes__رنگ",
+            )
+            for field in color_fields:
+                for term in color_terms:
+                    color_query |= Q(**{f"{field}__icontains": term})
+            queryset = queryset.filter(color_query)
 
         currency = filters.get("currency_code")
         if currency:
