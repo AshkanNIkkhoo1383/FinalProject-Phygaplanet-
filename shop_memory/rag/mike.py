@@ -355,7 +355,7 @@ Rules:
         if smalltalk_intent:
             return {
                 "status": "answered",
-                "answer": smalltalk_reply(smalltalk_intent, "mike"),
+                "answer": smalltalk_reply(smalltalk_intent, "mike", query),
                 "product_ids": [],
                 "knowledge_ids": [],
                 "retrieved_product_count": 0,
