@@ -65,6 +65,10 @@ class MusicServiceUtilityTests(SimpleTestCase):
         result = MusicScopeGuard.classify("یه آهنگ با پیانو و ویولن معرفی کن")
         self.assertEqual(result["decision"], "in_scope")
 
+    def test_scope_guard_accepts_standalone_instrument_keyword(self):
+        result = MusicScopeGuard.classify("یه قطعه با ساز سنتور معرفی کن")
+        self.assertEqual(result["decision"], "in_scope")
+
     def test_scope_guard_routes_copyright_to_human(self):
         result = MusicScopeGuard.classify("درباره حق نشر این آهنگ سؤال دارم")
         self.assertEqual(result["decision"], "needs_human")
