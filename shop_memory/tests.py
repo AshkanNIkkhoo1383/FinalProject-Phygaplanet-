@@ -279,6 +279,43 @@ class MikeSmalltalkRegressionTests(SimpleTestCase):
         requested = MikeRAG._infer_requested_color("یه ماگ سبز لیمویی می‌خوام")
         self.assertEqual(requested["key"], "lime_green")
 
+    def test_out_of_stock_requested_color_offers_an_available_different_color(self):
+        blue_product = SimpleNamespace(
+            pk=42, name="ماگ آبی", specifications={"color": "blue"},
+            is_in_stock=False,
+        )
+        white_product = SimpleNamespace(
+            pk=43, name="ماگ سرامیکی سفید", specifications={"color": "white"},
+            is_in_stock=True,
+        )
+        blue_memory = SimpleNamespace(
+            product=blue_product, product_id=42, extracted_attributes={}
+        )
+        white_memory = SimpleNamespace(
+            product=white_product, product_id=43, extracted_attributes={}
+        )
+
+        with (
+            patch(
+                "shop_memory.rag.mike.ShopScopeGuard.classify",
+                return_value={"decision": "in_scope", "reason": "test"},
+            ),
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[1.0, 0.0]),
+            patch(
+                "shop_memory.rag.mike.ShopRetriever.search_products",
+                side_effect=[[blue_memory], [blue_memory, white_memory]],
+            ),
+            patch("shop_memory.rag.mike.LLMClient.chat") as llm_chat,
+        ):
+            result = MikeRAG.answer("یه ماگ آبی می‌خوام")
+
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["product_ids"], [43])
+        self.assertIn("موجود نیست", result["answer"])
+        self.assertIn("سفید", result["answer"])
+        self.assertIn("نه آبی", result["answer"])
+        llm_chat.assert_not_called()
+
     def test_color_unavailable_answer_labels_white_item_as_an_alternative(self):
         product = SimpleNamespace(
             pk=41,
