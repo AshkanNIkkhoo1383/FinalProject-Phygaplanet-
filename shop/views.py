@@ -104,15 +104,35 @@ def product_list(request):
 
     query = (request.GET.get("q") or "").strip()[:120]
     if query:
-        queryset = queryset.filter(
-            Q(name__icontains=query)
-            | Q(artist_name__icontains=query)
-            | Q(album_name__icontains=query)
-            | Q(collection_name__icontains=query)
-            | Q(short_description__icontains=query)
-            | Q(description__icontains=query)
-            | Q(ai_status="processed", ai_search_text__icontains=query)
+        # Match every search word against any searchable field. This lets a
+        # shopper combine a product word with an artist/album word.
+        search_fields = (
+            "name",
+            "artist_name",
+            "album_name",
+            "collection_name",
+            "short_description",
+            "description",
         )
+        for raw_token in query.split():
+            token = raw_token.strip()
+            if not token:
+                continue
+            # Persian users commonly type Arabic Yeh/Kaf variants.
+            normalized_token = token.replace("ي", "ی").replace("ك", "ک")
+            variants = {
+                normalized_token,
+                normalized_token.replace("ی", "ي").replace("ک", "ك"),
+            }
+            token_filter = Q()
+            for variant in variants:
+                for field in search_fields:
+                    token_filter |= Q(**{f"{field}__icontains": variant})
+                token_filter |= Q(
+                    ai_status="processed",
+                    ai_search_text__icontains=variant,
+                )
+            queryset = queryset.filter(token_filter)
 
     selected_category = request.GET.get("type", "all")
     if selected_category in UI_TYPE_MAP:
