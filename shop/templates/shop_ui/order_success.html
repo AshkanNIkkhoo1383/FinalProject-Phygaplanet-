@@ -12,5 +12,5 @@
   <div class="test-payment-banner success-test-banner"><strong>پرداخت هنوز انجام نشده است</strong><span>پرداخت آزمایشی هیچ پولی جابه‌جا نمی‌کند و فقط پس از کلیک روی دکمه در صفحه پیگیری ثبت خواهد شد.</span></div>
   <div class="success-actions"><a class="button button-primary" href="{{ tracking_url }}">ادامه به پرداخت آزمایشی <span>←</span></a><a class="button button-outline" href="{% url 'shop:home' %}">بازگشت به فروشگاه</a></div>
 </section>
-<script>try { localStorage.removeItem("phygaplanet_shop_cart_v1"); } catch (e) { /* storage may be disabled */ }</script>
+{% comment %}Keep the cart until the pending test payment has been completed.{% endcomment %}
 {% endblock %}
