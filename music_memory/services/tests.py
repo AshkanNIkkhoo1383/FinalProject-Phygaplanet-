@@ -13,6 +13,7 @@ from .dj_austin import DJAustinRAG
 from .embeddings import EmbeddingService
 from .exceptions import EmbeddingServiceError
 from .recommendation import MusicRecommendationService
+from .memory_manager import MusicMemoryManager
 
 from .document_builder import normalize_text, text_hash
 from .indexing import MusicIndexingService
@@ -113,6 +114,37 @@ class MusicMemoryDatabaseTestMixin:
         song.artists.add(artist)
         song.genres.add(genre)
         return song
+
+
+class MusicKnowledgeManagerFailureTests(TestCase):
+    def test_one_failed_document_does_not_stop_later_documents(self):
+        first = MusicKnowledgeDocument.objects.create(
+            title="First guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="First guide content.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+        second = MusicKnowledgeDocument.objects.create(
+            title="Second guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Second guide content.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+
+        with patch.object(
+            MusicIndexingService,
+            "index_knowledge_document",
+            side_effect=[RuntimeError("temporary embedding failure"), []],
+        ) as index_document:
+            results = MusicMemoryManager.index_published_knowledge()
+
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["document_id"], first.pk)
+        self.assertTrue(results[0]["failed"])
+        self.assertIn("temporary embedding failure", results[0]["error"])
+        self.assertEqual(results[1]["document_id"], second.pk)
+        self.assertFalse(results[1]["failed"])
+        self.assertEqual(index_document.call_count, 2)
 
 
 class MusicKnowledgeReindexFallbackTests(TestCase):
