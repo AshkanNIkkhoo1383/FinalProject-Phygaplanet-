@@ -220,3 +220,41 @@ class DJAustinFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):
         self.assertEqual(result["retrieval_mode"], "lexical_fallback")
         self.assertIn(song.pk, result["song_ids"])
 
+
+
+
+class DJGuestPersonalizationIntegrationTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_dj_austin_uses_guest_listening_history_without_profile_or_mood(self):
+        seed = self.create_song("Guest History Seed", genre_name="Rock")
+        matching = self.create_song("Guest History Match", genre_name="Rock")
+        self.create_song("Guest History Mismatch", genre_name="Jazz")
+        session_key = "dj-guest-history-session"
+        MusicInteraction.objects.create(
+            user=None,
+            song=seed,
+            event=MusicInteraction.Event.PLAY,
+            session_key=session_key,
+            listened_seconds=90,
+        )
+
+        with (
+            patch.object(EmbeddingService, "encode_query", return_value=[0.1, 0.2]),
+            patch.object(MusicRetriever, "search_songs", return_value=[]),
+            patch.object(MusicRetriever, "search_knowledge", return_value=[]),
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat",
+                  return_value="چند آهنگ متناسب با سابقه شنیدنت پیدا کردم."),
+        ):
+            result = DJAustinRAG.answer(
+                query="یه آهنگ پیشنهاد بده",
+                user=None,
+                history=[],
+                session_key=session_key,
+            )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertIn(matching.pk, result["song_ids"])
+        matching_result = next(
+            item for item in result["recommendations"]
+            if item["song_id"] == matching.pk
+        )
+        self.assertEqual(matching_result["match_score"], 100)
