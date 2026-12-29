@@ -1,5 +1,6 @@
 from decimal import Decimal
 
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
@@ -7,7 +8,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.contrib.sessions.backends.db import SessionStore
 from django.urls import reverse
 
-from orders.admin import OrderAdminForm
+from orders.admin import OrderAdmin, OrderAdminForm
 from orders.models import Order, OrderItem, OrderStatusHistory, Payment
 from orders.services.checkout import (
     OrderCreationError,
@@ -291,7 +292,7 @@ class OrdersAdminPanelTests(TestCase):
         self.assertEqual(history.changed_by, self.staff_user)
 
     def test_paid_order_can_move_to_shipping_and_history_is_recorded(self):
-        self.order.status = Order.Status.PROCESSING
+        self.order.status = Order.Status.PREPARING
         self.order.payment_status = Order.PaymentStatus.PAID
         self.order.save(update_fields=["status", "payment_status", "updated_at"])
         Payment.objects.create(
@@ -318,6 +319,24 @@ class OrdersAdminPanelTests(TestCase):
         choices = [value for value, label in form.fields["status"].choices]
         self.assertIn(Order.Status.CANCELLED, choices)
         self.assertNotIn(Order.Status.SHIPPED, choices)
+
+    def test_paid_order_cannot_skip_fulfillment_stage(self):
+        self.order.status = Order.Status.PROCESSING
+        self.order.payment_status = Order.PaymentStatus.PAID
+        self.order.save(update_fields=["status", "payment_status", "updated_at"])
+        self.client.force_login(self.staff_user)
+        self.client.post(
+            reverse("orders_admin:status_update", kwargs={"pk": self.order.pk}),
+            {"status": Order.Status.SHIPPED, "note": "پرش غیرمجاز"},
+        )
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, Order.Status.PROCESSING)
+        self.assertFalse(OrderStatusHistory.objects.filter(order=self.order).exists())
+
+    def test_native_admin_does_not_allow_manual_order_creation(self):
+        model_admin = OrderAdmin(Order, admin.site)
+        request = RequestFactory().get("/admin/orders/order/add/")
+        self.assertFalse(model_admin.has_add_permission(request))
 
     def test_order_filters_and_search_are_preserved(self):
         self.client.force_login(self.staff_user)
