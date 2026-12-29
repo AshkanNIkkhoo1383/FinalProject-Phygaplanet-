@@ -6,6 +6,8 @@ from django.test import TestCase
 from orders.models import Order, OrderItem
 from shop.models import Category, Product, ProductInteraction
 from shop.services.recommendations import (
+    _diversify_ranked,
+    _popular_products,
     content_similarity,
     get_content_recommendations,
     get_frequently_bought_together,
@@ -82,6 +84,75 @@ class RecommendationServiceTests(TestCase):
         result_ids = [item.pk for item in results]
         self.assertNotIn(self.product_a.pk, result_ids)
         self.assertIn(self.product_b.pk, result_ids)
+
+    def test_anonymous_session_uses_its_own_behavior_profile(self):
+        ProductInteraction.objects.create(
+            user=None,
+            product=self.product_a,
+            event_type="view",
+            source="direct",
+            session_key="guest-session-a",
+        )
+
+        results = get_personalized_recommendations(
+            None,
+            session_key="guest-session-a",
+            limit=4,
+        )
+
+        result_ids = [item.pk for item in results]
+        self.assertNotIn(self.product_a.pk, result_ids)
+        self.assertIn(self.product_b.pk, result_ids)
+        self.assertTrue(
+            all(item.recommendation_mode == "personalized" for item in results)
+        )
+        self.assertTrue(
+            all(getattr(item, "recommendation_reason", "") for item in results)
+        )
+
+    def test_anonymous_profiles_are_isolated_by_session(self):
+        ProductInteraction.objects.create(
+            user=None,
+            product=self.product_a,
+            event_type="view",
+            source="direct",
+            session_key="guest-session-a",
+        )
+
+        results = get_personalized_recommendations(
+            None,
+            session_key="guest-session-b",
+            limit=4,
+        )
+
+        self.assertTrue(
+            all(item.recommendation_mode == "popular" for item in results)
+        )
+
+    def test_popularity_uses_live_purchase_and_cart_counters(self):
+        Product.objects.filter(pk=self.product_c.pk).update(
+            purchase_count=10,
+            cart_add_count=3,
+        )
+
+        results = _popular_products(limit=1)
+
+        self.assertEqual([item.pk for item in results], [self.product_c.pk])
+        self.assertGreater(results[0].recommendation_score, 0)
+        self.assertEqual(results[0].recommendation_mode, "popular")
+
+    def test_diversity_rerank_avoids_near_duplicate_second_choice(self):
+        ranked = [
+            (0.95, 0.94, 0, self.product_a),
+            (0.94, 0.92, 0, self.product_b),
+            (0.86, 0.85, 0, self.product_c),
+        ]
+
+        results = _diversify_ranked(ranked, limit=3)
+
+        self.assertEqual(results[0].pk, self.product_a.pk)
+        self.assertEqual(results[1].pk, self.product_c.pk)
+        self.assertEqual(len(results), 3)
 
     def _create_paid_order(self, products):
         order = Order.objects.create(
