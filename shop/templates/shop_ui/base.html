@@ -26,7 +26,7 @@
 
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="{% block home_url %}{% url 'shop:home' %}{% endblock %}" aria-label="PhygaPlanet - صفحه اصلی">
+      <a class="brand" href="{% block home_url %}{% url 'site_home' %}{% endblock %}" aria-label="PhygaPlanet - صفحه اصلی">
         <span class="brand-crown" aria-hidden="true">♛</span>
         <span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span>
       </a>
@@ -75,7 +75,7 @@
   <footer class="site-footer">
     <div class="container footer-main">
       <div class="footer-brand-block">
-        <a class="brand brand-footer" href="{% url 'shop:home' %}"><span class="brand-crown" aria-hidden="true">♛</span><span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span></a>
+        <a class="brand brand-footer" href="{% url 'site_home' %}"><span class="brand-crown" aria-hidden="true">♛</span><span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span></a>
         <p>یک سیاره برای موسیقی، یادگاری‌ها و تجربه‌ای شخصی‌تر.</p>
       </div>
       <div class="footer-column"><strong>فروشگاه</strong><a href="{% block footer_all_products_url %}{% url 'shop:product_list' %}{% endblock %}">همه کالاها</a><a href="{% block footer_albums_url %}{% url 'shop:product_list' %}?type=album{% endblock %}">آلبوم فیزیکی</a><a href="{% block footer_posters_url %}{% url 'shop:product_list' %}?type=poster{% endblock %}">پوستر و ماگ</a></div>
