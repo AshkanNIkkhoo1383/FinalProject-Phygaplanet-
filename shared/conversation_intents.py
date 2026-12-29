@@ -81,6 +81,17 @@ def classify_smalltalk(message):
     for intent, phrases in _PHRASE_GROUPS.items():
         if without_name in phrases:
             return intent
+
+    # Common Persian and English greetings often precede a wellbeing question.
+    # Consume that prefix only when the remainder is itself a known smalltalk
+    # phrase; a product/song request therefore remains a substantive request.
+    greeting_prefixes = ("سلام", "درود", "hi", "hello", "hey")
+    for prefix in greeting_prefixes:
+        if without_name.startswith(prefix + " "):
+            remainder = without_name[len(prefix):].strip()
+            for intent in ("wellbeing", "thanks", "farewell", "greeting"):
+                if remainder in _PHRASE_GROUPS[intent]:
+                    return intent
     return None
 
 
