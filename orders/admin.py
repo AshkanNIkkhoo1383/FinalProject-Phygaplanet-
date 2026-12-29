@@ -165,6 +165,10 @@ class OrderAdmin(admin.ModelAdmin):
                 changed_by=request.user,
             )
 
+    def has_add_permission(self, request):
+        # Orders must be created through the validated checkout flow.
+        return False
+
     def has_delete_permission(self, request, obj=None):
         # Keep order, payment and tracking history intact.
         return False
