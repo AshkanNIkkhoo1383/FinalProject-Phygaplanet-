@@ -43,7 +43,7 @@
   </div>
 </section>
 
-<section class="mike-banner"><div class="container mike-banner-inner"><div class="mike-avatar" aria-hidden="true"><span>MIKE</span><b>♛</b></div><div class="mike-message"><span class="section-kicker">MEET YOUR SHOP GUIDE</span><h2>سلام! من مایکم. <em>چی توی ذهنته؟</em></h2><p>اسم آلبوم، سبک موردعلاقه یا بودجه‌ات رو بگو؛ کمکت می‌کنم محصول مناسب رو پیدا و مقایسه کنی.</p></div><a href="{% block mike_url %}#{% endblock %}" class="button button-dark">گفت‌وگو با مایک <span>↗</span></a></div></section>
+<section class="mike-banner"><div class="container mike-banner-inner"><div class="mike-avatar" aria-hidden="true"><span>MIKE</span><b>♛</b></div><div class="mike-message"><span class="section-kicker">MEET YOUR SHOP GUIDE</span><h2>سلام! من مایکم. <em>چی توی ذهنته؟</em></h2><p>اسم آلبوم، سبک موردعلاقه یا بودجه‌ات رو بگو؛ کمکت می‌کنم محصول مناسب رو پیدا و مقایسه کنی.</p></div><a href="{% block mike_url %}{% url 'mike_chat:page' %}{% endblock %}" class="button button-dark">گفت‌وگو با مایک <span>↗</span></a></div></section>
 
 <section class="container section-block recently-added"><div class="section-heading"><div><span class="section-kicker">FRESH FROM THE SHELF</span><h2>تازه‌رسیده‌ها</h2></div></div><div class="product-grid">{% for product in new_products %}{% include 'shop_ui/partials/product_card.html' with product=product %}{% empty %}<p class="muted-note">محصول تازه‌ای برای نمایش وجود ندارد.</p>{% endfor %}</div></section>
 {% endblock %}
