@@ -85,6 +85,9 @@ class AccountFlowTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "accounts/profile.html")
+        self.assertTemplateUsed(response, "shop_ui/base.html")
+        self.assertContains(response, 'class="shop-site"')
+        self.assertContains(response, "accounts/css/profile.css?v=20261230-neon-1")
         self.assertContains(response, "ردپای سلیقه‌ات")
         self.assertContains(response, "آخرین سفارش")
         self.assertContains(response, "اطلاعات حساب و نام نمایشی")
