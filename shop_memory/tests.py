@@ -1,3 +1,203 @@
-from django.test import TestCase
+import json
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
-# Create your tests here.
+from django.contrib.auth.models import AnonymousUser
+from django.core.management.base import CommandError
+from django.test import RequestFactory, SimpleTestCase, TestCase
+
+from shop_memory.management.commands.index_shop_memory import Command as IndexCommand
+from shop_memory.manager import ShopMemoryManager
+from shop_memory.rag.mike import MikeRAG
+from shop_memory.rag.retriever import ShopRetriever
+from shop_memory.services.llm_client import LLMClient, LLMClientError
+from shop_memory.services.scope_guard import ShopScopeGuard
+from shop_memory.views import VALID_STATUSES, send_message
+
+
+class _FakeSession(dict):
+    session_key = "test-session-key"
+    modified = False
+
+
+class MikeNoResultsViewTests(SimpleTestCase):
+    def test_no_results_is_returned_as_a_normal_status(self):
+        request = RequestFactory().post(
+            "/mike/message/",
+            data=json.dumps({"message": "پوستر گروه راک دارید؟"}),
+            content_type="application/json",
+        )
+        request.user = AnonymousUser()
+        request.session = _FakeSession()
+
+        with patch(
+            "shop_memory.views.MikeRAG.answer",
+            return_value={
+                "status": "no_results",
+                "answer": "محصول مرتبطی پیدا نشد.",
+                "product_ids": [],
+                "retrieved_product_count": 0,
+            },
+        ):
+            response = send_message(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "no_results")
+        self.assertIn("no_results", VALID_STATUSES)
+        self.assertEqual(response.json()["products"], [])
+
+
+class ShopScopeGuardRegressionTests(SimpleTestCase):
+    def test_clear_merchandise_purchase_is_fast_pathed_to_shop(self):
+        self.assertTrue(
+            ShopScopeGuard._is_obvious_shop_request("قیمت ماگ گروه راک چنده؟")
+        )
+
+    def test_music_discovery_album_question_is_not_fast_pathed_to_shop(self):
+        self.assertFalse(
+            ShopScopeGuard._is_obvious_shop_request("بهترین آلبوم راک کدام است؟")
+        )
+
+    def test_generic_product_without_shopping_intent_is_not_fast_pathed(self):
+        self.assertFalse(
+            ShopScopeGuard._is_obvious_shop_request("این محصول چه کاربردی دارد؟")
+        )
+
+
+class ProductFilterRegressionTests(SimpleTestCase):
+    def test_in_stock_false_filters_out_of_stock_and_disallows_backorder(self):
+        queryset = Mock()
+        queryset.filter.return_value = queryset
+
+        result = ShopRetriever._apply_product_filters(
+            queryset,
+            {"in_stock": False},
+        )
+
+        self.assertIs(result, queryset)
+        queryset.filter.assert_called_once_with(
+            product__stock_quantity__lte=0,
+            product__allow_backorder=False,
+        )
+
+
+class MikeProductCardConsistencyTests(SimpleTestCase):
+    def test_only_products_named_in_answer_are_returned_for_cards(self):
+        products = [
+            SimpleNamespace(
+                product_id=10,
+                product=SimpleNamespace(name="Nirvana Nevermind T-Shirt"),
+            ),
+            SimpleNamespace(
+                product_id=11,
+                product=SimpleNamespace(name="Pink Floyd Dark Side Poster"),
+            ),
+        ]
+
+        ids = MikeRAG._mentioned_product_ids(
+            products,
+            "The Nirvana Nevermind T-Shirt matches your request.",
+        )
+
+        self.assertEqual(ids, [10])
+
+
+class LLMMalformedResponseTests(SimpleTestCase):
+    @patch("shop_memory.services.llm_client.requests.post")
+    def test_null_choices_raise_llm_client_error_not_type_error(self, post):
+        response = Mock()
+        response.json.return_value = {"choices": None}
+        post.return_value = response
+        config = SimpleNamespace(
+            base_url="http://127.0.0.1:11434/v1",
+            provider="ollama",
+            model_name="qwen3:1.7b",
+            temperature=0.3,
+            max_output_tokens=400,
+            timeout_seconds=90,
+        )
+
+        with self.assertRaises(LLMClientError):
+            LLMClient.complete(
+                config,
+                [{"role": "user", "content": "hello"}],
+            )
+
+    @patch("shop_memory.services.llm_client.requests.post")
+    def test_non_dictionary_json_response_is_rejected(self, post):
+        response = Mock()
+        response.json.return_value = ["not", "an", "object"]
+        post.return_value = response
+        config = SimpleNamespace(
+            base_url="http://127.0.0.1:11434/v1",
+            provider="ollama",
+            model_name="qwen3:1.7b",
+            temperature=0.3,
+            max_output_tokens=400,
+            timeout_seconds=90,
+        )
+
+        with self.assertRaises(LLMClientError):
+            LLMClient.complete(
+                config,
+                [{"role": "user", "content": "hello"}],
+            )
+
+
+class IndexCommandRegressionTests(SimpleTestCase):
+    def test_failed_chunk_is_excluded_and_command_reports_incomplete_indexing(self):
+        first_result = {
+            "products": 0,
+            "chunks": 0,
+            "failed_products": 0,
+            "failed_chunks": 1,
+            "skipped_products": 0,
+            "skipped_chunks": 0,
+            "errors": ["Chunk batch: RuntimeError: embedding failed"],
+            "failed_chunk_ids": [42],
+            "skipped_chunk_ids": [],
+        }
+        empty_result = {
+            "products": 0,
+            "chunks": 0,
+            "failed_products": 0,
+            "failed_chunks": 0,
+            "skipped_products": 0,
+            "skipped_chunks": 0,
+            "errors": [],
+            "failed_chunk_ids": [],
+            "skipped_chunk_ids": [],
+        }
+        calls = []
+
+        def fake_index_pending(**kwargs):
+            calls.append(kwargs)
+            return first_result if len(calls) == 1 else empty_result
+
+        with patch(
+            "shop_memory.management.commands.index_shop_memory.MemoryIndexer.index_pending",
+            side_effect=fake_index_pending,
+        ):
+            with self.assertRaises(CommandError):
+                IndexCommand().handle(
+                    batch_size=16,
+                    retry_failed=False,
+                    force_reindex=False,
+                )
+
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[1]["exclude_chunk_ids"], {42})
+
+
+class ShopMemoryBatchSyncTests(TestCase):
+    def test_sync_products_isolates_individual_failures(self):
+        with patch.object(
+            ShopMemoryManager,
+            "sync_product",
+            side_effect=[None, RuntimeError("bad product"), None],
+        ):
+            result = ShopMemoryManager.sync_products([1, 2, 3, 3])
+
+        self.assertEqual(result["synced"], 2)
+        self.assertEqual(result["failed"], 1)
+        self.assertEqual(result["errors"][0]["product_id"], 2)
