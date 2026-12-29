@@ -13,6 +13,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("staff/shop-memory/", include("shop_memory.admin_panel.urls")),
     path("staff/music-memory/", include("music_memory.admin_panel.urls")),
+    path("staff/orders/", include("orders.admin_panel.urls")),
     path("mike/", include("shop_memory.urls")),
     path("accounts/", include("accounts.urls")),
     path("shop/", include("shop.urls")),
