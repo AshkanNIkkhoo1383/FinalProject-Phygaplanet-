@@ -3,17 +3,10 @@ from django.contrib import admin
 from django.utils.html import format_html
 
 from shop.services.catalog import to_display_money
+from orders.services.status import allowed_order_statuses
 
 from .models import Order, OrderItem, OrderStatusHistory, Payment
 
-
-PAID_ORDER_STATUSES = (
-    Order.Status.PROCESSING,
-    Order.Status.PREPARING,
-    Order.Status.SHIPPED,
-    Order.Status.DELIVERED,
-    Order.Status.CANCELLED,
-)
 
 
 class OrderAdminForm(forms.ModelForm):
@@ -27,13 +20,7 @@ class OrderAdminForm(forms.ModelForm):
         if not status_field or not self.instance.pk:
             return
 
-        if self.instance.payment_status == Order.PaymentStatus.PAID:
-            allowed = set(PAID_ORDER_STATUSES)
-        elif self.instance.status == Order.Status.PENDING_PAYMENT:
-            allowed = {Order.Status.PENDING_PAYMENT, Order.Status.CANCELLED}
-        else:
-            allowed = {Order.Status.CANCELLED}
-
+        allowed = set(allowed_order_statuses(self.instance))
         status_field.choices = [
             (value, label)
             for value, label in Order.Status.choices
