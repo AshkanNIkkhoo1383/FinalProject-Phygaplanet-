@@ -261,6 +261,7 @@ class OrdersAdminPanelTests(TestCase):
             with self.subTest(template=template_name):
                 self.assertIsNotNone(get_template(template_name))
         self.assertIsNotNone(finders.find("orders/css/orders-admin.css"))
+        self.assertIsNotNone(finders.find("orders/css/orders.css"))
 
     def test_staff_can_open_orders_dashboard_list_and_detail(self):
         self.client.force_login(self.staff_user)
