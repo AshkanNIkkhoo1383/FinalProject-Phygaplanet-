@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db.models import F
 from django.utils import timezone
 
+from music.models import Song
+
 from ..models import MusicKnowledgeDocument, MusicSongMemory
 from .indexing import MusicIndexingService
 
@@ -55,6 +57,7 @@ class MusicMemoryManager:
         """Assign lightweight frequency tiers; never deletes Song records."""
         memories = list(
             MusicSongMemory.objects.filter(
+                song__status=Song.Status.PUBLISHED,
                 index_status=MusicSongMemory.IndexStatus.READY,
                 is_protected=False,
             ).order_by("-access_count", "-last_accessed_at", "pk")
