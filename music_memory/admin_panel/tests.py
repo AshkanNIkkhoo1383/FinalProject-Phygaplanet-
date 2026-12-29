@@ -30,6 +30,7 @@ class MusicMemoryAdminPanelStructureTests(SimpleTestCase):
         names = [
             "music_memory/admin_panel/base.html",
             "music_memory/admin_panel/dashboard.html",
+            "music_memory/admin_panel/draft_preview.html",
             "music_memory/admin_panel/songs.html",
             "music_memory/admin_panel/song_form.html",
             "music_memory/admin_panel/artists.html",
@@ -56,6 +57,7 @@ class MusicMemoryAdminPanelStructureTests(SimpleTestCase):
     def test_all_primary_routes_reverse(self):
         routes = {
             "dashboard": reverse("music_memory_admin:dashboard"),
+            "draft_preview": reverse("music_memory_admin:draft_preview"),
             "songs": reverse("music_memory_admin:songs"),
             "song_create": reverse("music_memory_admin:song_create"),
             "artists": reverse("music_memory_admin:artists"),
@@ -74,6 +76,7 @@ class MusicMemoryAdminPanelStructureTests(SimpleTestCase):
             "playlists": reverse("music_memory_admin:playlists"),
         }
         self.assertEqual(routes["dashboard"], "/staff/music-memory/")
+        self.assertEqual(routes["draft_preview"], "/staff/music-memory/draft-preview/")
         self.assertEqual(routes["artists"], "/staff/music-memory/artists/")
         self.assertEqual(routes["albums"], "/staff/music-memory/albums/")
         self.assertEqual(routes["genres"], "/staff/music-memory/genres/")
@@ -183,6 +186,7 @@ class MusicMemoryAdminPanelTests(TestCase):
     def test_staff_can_open_every_read_only_list_and_dashboard(self):
         urls = [
             reverse("music_memory_admin:dashboard"),
+            reverse("music_memory_admin:draft_preview"),
             reverse("music_memory_admin:songs"),
             reverse("music_memory_admin:artists"),
             reverse("music_memory_admin:albums"),
@@ -220,6 +224,7 @@ class MusicMemoryAdminPanelTests(TestCase):
         self.client.force_login(self.regular_user)
         urls = [
             reverse("music_memory_admin:dashboard"),
+            reverse("music_memory_admin:draft_preview"),
             reverse("music_memory_admin:songs"),
             reverse("music_memory_admin:artists"),
             reverse("music_memory_admin:albums"),
@@ -315,6 +320,97 @@ class MusicMemoryAdminPanelTests(TestCase):
             )
         self.assertRedirects(response, reverse("music_memory_admin:dashboard"))
         index_songs.assert_called_once_with(force=True)
+
+    def test_draft_indexing_is_explicit_and_keeps_song_unpublished(self):
+        from music_memory.services.indexing import MusicIndexingService
+
+        draft_song = Song.objects.create(
+            title="Preview Index Draft",
+            status=Song.Status.DRAFT,
+            language_code="en",
+            description="A draft track used for isolated preview indexing.",
+        )
+        with patch(
+            "music_memory.services.indexing.EmbeddingService.encode_documents",
+            return_value=[[0.3, 0.7]],
+        ):
+            result = MusicIndexingService.index_draft_songs_for_preview()
+
+        self.assertEqual(result["indexed"], 1)
+        self.assertEqual(result["failed"], 0)
+        draft_song.refresh_from_db()
+        self.assertEqual(draft_song.status, Song.Status.DRAFT)
+        memory = MusicSongMemory.objects.get(song=draft_song)
+        self.assertEqual(memory.index_status, MusicSongMemory.IndexStatus.READY)
+        self.assertEqual(memory.embedding, [0.3, 0.7])
+
+    def test_draft_retrieval_is_separate_from_public_song_retrieval(self):
+        from music_memory.services.retriever import MusicRetriever
+
+        draft_song = Song.objects.create(
+            title="Aurora Night Sandbox",
+            status=Song.Status.DRAFT,
+            language_code="en",
+            description="Private experimental ambient piano piece.",
+        )
+        draft_song.artists.add(self.artist)
+        draft_memory = MusicSongMemory.objects.create(
+            song=draft_song,
+            searchable_text="Aurora Night Sandbox experimental ambient piano",
+            index_status=MusicSongMemory.IndexStatus.FAILED,
+        )
+
+        query = "Aurora Night Sandbox"
+        public_results = MusicRetriever.search_songs(None, query_text=query)
+        draft_results = MusicRetriever.search_draft_songs_for_admin(
+            None, query_text=query
+        )
+
+        self.assertEqual(public_results, [])
+        self.assertEqual(len(draft_results), 1)
+        self.assertEqual(draft_results[0][1].song_id, draft_song.pk)
+        draft_memory.refresh_from_db()
+        self.assertEqual(draft_memory.access_count, 0)
+
+    def test_staff_draft_preview_page_searches_only_draft_catalog(self):
+        draft_song = Song.objects.create(
+            title="Velvet Preview Only",
+            status=Song.Status.DRAFT,
+            language_code="en",
+            description="A private draft for staff preview testing.",
+        )
+        MusicSongMemory.objects.create(
+            song=draft_song,
+            searchable_text="Velvet Preview Only private test song",
+            summary="Preview-only song summary.",
+            index_status=MusicSongMemory.IndexStatus.FAILED,
+        )
+        with patch(
+            "music_memory.admin_panel.views.EmbeddingService.encode_query",
+            return_value=None,
+        ):
+            response = self.client.get(
+                reverse("music_memory_admin:draft_preview"),
+                {"q": "Velvet Preview Only"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, draft_song.title)
+        self.assertEqual(response.context["retrieval_mode"], "semantic + lexical")
+
+    def test_draft_index_action_is_staff_only_and_redirects_to_preview(self):
+        with patch(
+            "music_memory.admin_panel.views.MusicMemoryManager.index_draft_songs_for_preview"
+        ) as index_drafts:
+            index_drafts.return_value = {
+                "indexed": 2, "skipped": 0, "failed": 0, "total": 2, "errors": [],
+            }
+            response = self.client.post(
+                reverse("music_memory_admin:run_indexing"),
+                {"action": "draft_songs"},
+            )
+        self.assertRedirects(response, reverse("music_memory_admin:draft_preview"))
+        index_drafts.assert_called_once_with(force=False)
 
     def test_memory_protection_can_be_updated(self):
         response = self.client.post(
