@@ -54,7 +54,13 @@ def _order_queryset():
 def dashboard(request):
     all_orders = Order.objects.all()
     paid_orders = all_orders.filter(payment_status=Order.PaymentStatus.PAID)
-    revenue = paid_orders.aggregate(total=Sum("total_amount"))["total"] or Decimal("0")
+    revenue_rows = []
+    for row in paid_orders.values("currency_code").annotate(total=Sum("total_amount")).order_by("currency_code"):
+        currency_code = (row["currency_code"] or "IRR").upper()
+        revenue_rows.append({
+            "amount_display": to_display_money(row["total"] or Decimal("0"), currency_code),
+            "currency_display": "تومان" if currency_code == "IRR" else currency_code,
+        })
     recent_orders = list(_order_queryset()[:8])
     for order in recent_orders:
         _decorate_order(order)
@@ -77,7 +83,7 @@ def dashboard(request):
         "cancelled_count": all_orders.filter(
             status=Order.Status.CANCELLED
         ).count(),
-        "revenue_display": to_display_money(revenue, "IRR"),
+        "revenue_rows": revenue_rows,
         "recent_orders": recent_orders,
     }
     return render(request, "orders/admin_panel/dashboard.html", context)
