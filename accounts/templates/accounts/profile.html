@@ -1,60 +1,146 @@
-
 {% extends "accounts/base_auth.html" %}
+{% load static %}
 
 {% block title %}پروفایل من | PhygaPlanet{% endblock %}
+{% block body_class %}profile-page{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'accounts/css/profile.css' %}">
+{% endblock %}
 
 {% block content %}
-
-<div class="form-heading">
-    <span class="form-label">YOUR PERSONAL SPACE</span>
-    <h2>پروفایل من</h2>
-    <p>اطلاعات حساب کاربری خودت را مدیریت کن.</p>
-</div>
-
-<div class="profile-summary">
-    <div class="avatar">
-        {{ user.username|first|upper }}
+<div class="profile-dashboard">
+  <header class="profile-hero">
+    <div class="profile-identity">
+      <div class="profile-avatar" aria-hidden="true">{{ display_name|first|upper }}</div>
+      <div>
+        <span class="profile-eyebrow">YOUR PHYGA SPACE</span>
+        <h1>سلام، {{ display_name }} <span>✦</span></h1>
+        <p>این‌جا خلاصه‌ای از سلیقه، انتخاب‌ها و فعالیت‌های تو در PhygaPlanet است.</p>
+      </div>
     </div>
-
-    <div>
-        <strong>{{ user.profile.display_name|default:user.username }}</strong>
-        <span>{{ user.email }}</span>
+    <div class="profile-hero-actions">
+      <a href="{% url 'shop:home' %}" class="profile-primary-link">رفتن به فروشگاه <span>←</span></a>
+      <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="profile-logout">خروج از حساب</button>
+      </form>
     </div>
+    <span class="profile-hero-star" aria-hidden="true">✳</span>
+  </header>
+
+  <section class="profile-stat-grid" aria-label="خلاصه فعالیت">
+    <article class="profile-stat-card"><span class="profile-stat-icon">⌕</span><div><strong>{{ view_count }}</strong><span>بازدید کالا</span></div><small>در ۹۰ روز اخیر</small></article>
+    <article class="profile-stat-card"><span class="profile-stat-icon">♡</span><div><strong>{{ favorite_count }}</strong><span>علاقه‌مندی ثبت‌شده</span></div><small>بر اساس تعامل‌های ذخیره‌شده</small></article>
+    <article class="profile-stat-card"><span class="profile-stat-icon">🛒</span><div><strong>{{ cart_count }}</strong><span>افزودن به سبد</span></div><small>در ۹۰ روز اخیر</small></article>
+    <article class="profile-stat-card"><span class="profile-stat-icon">▣</span><div><strong>{{ orders_count }}</strong><span>سفارش ثبت‌شده</span></div><small>متصل به این حساب</small></article>
+  </section>
+
+  <section class="profile-insight-card">
+    <span class="insight-mark">✦</span>
+    <div><span class="profile-section-kicker">A LITTLE ABOUT YOUR TASTE</span><h2>ردپای سلیقه‌ات</h2><p>{{ profile_insight }}</p></div>
+    <a href="{% url 'shop:product_list' %}">کشف دسته‌ها <span>←</span></a>
+  </section>
+
+  <div class="profile-main-grid">
+    <section class="profile-panel profile-recommendations">
+      <div class="profile-panel-heading">
+        <div><span class="profile-section-kicker">{% if has_personalized_recommendations %}MADE FOR YOU{% else %}A GOOD PLACE TO START{% endif %}</span><h2>{% if has_personalized_recommendations %}پیشنهادهایی برای تو{% else %}شروعی برای کشف{% endif %}</h2></div>
+        <a href="{% url 'shop:product_list' %}">همه کالاها ←</a>
+      </div>
+      <p class="profile-panel-intro">
+        {% if has_personalized_recommendations %}
+          این انتخاب‌ها با توجه به بازدیدها و تعامل‌های فروشگاهی‌ات پیشنهاد شده‌اند.
+        {% else %}
+          هنوز داده کافی برای پیشنهاد کاملاً شخصی نداریم؛ این انتخاب‌ها نقطه شروعی برای شناخت سلیقه‌ات هستند.
+        {% endif %}
+      </p>
+      <div class="profile-product-grid">
+        {% for product in recommendation_cards %}
+          <a class="profile-product-card" href="{{ product.detail_url }}">
+            <div class="profile-product-image">
+              {% if product.image_url %}<img src="{{ product.image_url }}" alt="{{ product.name }}" loading="lazy">{% else %}<span>{{ product.emoji|default:"♫" }}</span>{% endif %}
+            </div>
+            <div class="profile-product-copy">
+              <small>{{ product.category_name }}</small>
+              <strong>{{ product.name }}</strong>
+              {% if product.recommendation_reason %}<span class="profile-product-reason">✦ {{ product.recommendation_reason }}</span>{% endif %}
+              <b>{{ product.price|floatformat:0 }} تومان</b>
+            </div>
+          </a>
+        {% empty %}
+          <p class="profile-empty">فعلاً کالایی برای پیشنهاد وجود ندارد. بعداً دوباره سر بزن.</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <div class="profile-side-column">
+      <section class="profile-panel profile-order-panel">
+        <div class="profile-panel-heading"><div><span class="profile-section-kicker">ORDER DESK</span><h2>آخرین سفارش</h2></div><span class="profile-panel-icon">↗</span></div>
+        {% if latest_order %}
+          <strong class="profile-order-number">{{ latest_order.order_number }}</strong>
+          <p class="profile-order-status">{{ latest_order.get_status_display }}</p>
+          <small>ثبت‌شده در {{ latest_order.created_at|date:"Y/m/d" }}</small>
+          <a class="profile-panel-link" href="{% url 'orders:my_orders' %}">مشاهده سفارش‌ها و پیگیری <span>←</span></a>
+        {% else %}
+          <p class="profile-empty">هنوز سفارشی با این حساب ثبت نشده است.</p>
+          <a class="profile-panel-link" href="{% url 'shop:product_list' %}">شروع خرید <span>←</span></a>
+        {% endif %}
+      </section>
+
+      <section class="profile-panel profile-shortcuts-panel">
+        <span class="profile-section-kicker">QUICK ACCESS</span><h2>میان‌برهای تو</h2>
+        <a href="{% url 'orders:my_orders' %}"><span>▣</span> سفارش‌های من <b>←</b></a>
+        <a href="{% url 'music:history' %}"><span>♫</span> تاریخچه موسیقی <b>←</b></a>
+        <a href="{% url 'music:taste_profile' %}"><span>✦</span> پروفایل سلیقه موسیقی <b>←</b></a>
+        <a href="{% url 'mike_chat:page' %}"><span>✧</span> راهنمای خرید مایک <b>←</b></a>
+      </section>
+    </div>
+  </div>
+
+  <section class="profile-panel profile-history-panel">
+    <div class="profile-panel-heading"><div><span class="profile-section-kicker">YOUR RECENT FOOTPRINT</span><h2>اخیراً در فروشگاه چه کرده‌ای؟</h2></div><a href="{% url 'shop:product_list' %}">ادامه گشت‌وگذار ←</a></div>
+    {% if recent_events %}
+      <div class="profile-activity-list">
+        {% for event in recent_events %}
+          <a class="profile-activity-item" href="{% url 'shop:product_detail' event.product.slug %}">
+            <span class="activity-symbol">{% if event.event_type == 'cart' %}🛒{% elif event.event_type == 'wishlist' %}♡{% elif event.event_type == 'purchase' %}✓{% else %}⌕{% endif %}</span>
+            <span class="activity-copy"><strong>{{ event.display_label }}</strong><small>{{ event.product.name }}</small></span>
+            <time>{{ event.created_at|date:"Y/m/d H:i" }}</time>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="profile-empty-state"><span>♫</span><strong>هنوز ردپایی در فروشگاه ثبت نشده.</strong><p>با مشاهده محصولات شروع کن؛ پیشنهادهای بعدی با علایقت هماهنگ‌تر می‌شوند.</p><a href="{% url 'shop:product_list' %}">دیدن همه کالاها</a></div>
+    {% endif %}
+  </section>
+
+  <section class="profile-panel profile-recent-products-panel">
+    <div class="profile-panel-heading"><div><span class="profile-section-kicker">PICK UP WHERE YOU LEFT OFF</span><h2>بازدیدهای اخیر</h2></div></div>
+    {% if recent_products %}
+      <div class="profile-recent-products">
+        {% for product in recent_products %}
+          <a href="{{ product.detail_url }}"><span>{% if product.image_url %}<img src="{{ product.image_url }}" alt="" loading="lazy">{% else %}{{ product.emoji|default:"♫" }}{% endif %}</span><b>{{ product.name }}</b><small>{{ product.category_name }}</small></a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="profile-empty">وقتی کالایی را مشاهده کنی، برای دسترسی سریع در این بخش نمایش داده می‌شود.</p>
+    {% endif %}
+  </section>
+
+  <details class="profile-panel profile-settings">
+    <summary><span><span class="profile-section-kicker">ACCOUNT SETTINGS</span><strong>اطلاعات حساب و نام نمایشی</strong></span><b>＋</b></summary>
+    <form method="post" class="profile-edit-form">
+      {% csrf_token %}
+      <div class="profile-form-grid">
+        {% for field in user_form %}
+          <div class="form-group"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
+        {% endfor %}
+        {% for field in profile_form %}
+          <div class="form-group"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<div class="field-error">{{ error }}</div>{% endfor %}</div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="primary-button">ذخیره تغییرات <span>←</span></button>
+    </form>
+  </details>
 </div>
-
-<form method="post" class="auth-form">
-    {% csrf_token %}
-
-    {% for field in user_form %}
-        <div class="form-group">
-            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-            {{ field }}
-            {% for error in field.errors %}
-                <div class="field-error">{{ error }}</div>
-            {% endfor %}
-        </div>
-    {% endfor %}
-
-    {% for field in profile_form %}
-        <div class="form-group">
-            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-            {{ field }}
-            {% for error in field.errors %}
-                <div class="field-error">{{ error }}</div>
-            {% endfor %}
-        </div>
-    {% endfor %}
-
-    <button type="submit" class="primary-button">
-        ذخیره تغییرات
-    </button>
-</form>
-
-<form method="post" action="{% url 'accounts:logout' %}">
-    {% csrf_token %}
-    <button type="submit" class="secondary-button">
-        خروج از حساب کاربری
-    </button>
-</form>
-
 {% endblock %}
