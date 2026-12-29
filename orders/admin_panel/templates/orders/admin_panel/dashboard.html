@@ -25,8 +25,12 @@
 <div class="oa-dashboard-grid">
   <section class="oa-panel oa-revenue-panel">
     <div class="oa-panel-heading"><div><span class="oa-kicker">PAID ORDERS ONLY</span><h3>مجموع مبلغ سفارش‌های پرداخت‌شده</h3></div><span class="oa-panel-icon">◈</span></div>
-    <strong class="oa-revenue">{{ revenue_display|floatformat:0 }} <small>تومان</small></strong>
-    <p>این مبلغ از سفارش‌هایی محاسبه شده که وضعیت پرداخت آن‌ها «پرداخت‌شده» است؛ سفارش‌های در انتظار پرداخت در آن لحاظ نمی‌شوند.</p>
+    {% for row in revenue_rows %}
+      <strong class="oa-revenue">{{ row.amount_display|floatformat:0 }} <small>{{ row.currency_display }}</small></strong>
+    {% empty %}
+      <strong class="oa-revenue">۰ <small>تومان</small></strong>
+    {% endfor %}
+    <p>مبلغ هر واحد پول جداگانه محاسبه می‌شود و فقط سفارش‌هایی در آن لحاظ می‌شوند که وضعیت پرداختشان «پرداخت‌شده» است.</p>
   </section>
   <section class="oa-panel oa-quick-panel">
     <div class="oa-panel-heading"><div><span class="oa-kicker">QUICK ACCESS</span><h3>دسترسی سریع</h3></div></div>
