@@ -164,6 +164,12 @@ def _popularity_scores(products: list[Product]) -> dict[int, float]:
 
 def _rank_popular_products(products: list[Product], *, limit: int) -> list[Product]:
     scores = _popularity_scores(products)
+    has_engagement_data = any(score > 0 for score in scores.values())
+    reason = (
+        "از محصولات پرتعامل فروشگاه"
+        if has_engagement_data
+        else "از محصولات در دسترس فروشگاه"
+    )
     products.sort(
         key=lambda item: (
             scores.get(item.pk, 0.0),
@@ -177,7 +183,7 @@ def _rank_popular_products(products: list[Product], *, limit: int) -> list[Produ
     for item in products[:limit]:
         item.recommendation_mode = "popular"
         item.recommendation_score = round(scores.get(item.pk, 0.0), 5)
-        item.recommendation_reason = "از انتخاب‌های پرطرفدار فروشگاه"
+        item.recommendation_reason = reason
     return products[:limit]
 
 
@@ -447,7 +453,7 @@ def get_content_recommendations(product: Product, *, limit: int = 4) -> list[Pro
         candidates = candidates.filter(category_id=product.category_id)
     else:
         candidates = candidates.filter(product_type=product.product_type)
-    fallback = list(candidates.order_by("-popularity_score", "-purchase_count", "-created_at")[:limit])
+    fallback = _rank_popular_products(list(candidates), limit=limit)
     if fallback:
         for item in fallback:
             item.recommendation_mode = "content_based_fallback"
@@ -459,10 +465,9 @@ def get_content_recommendations(product: Product, *, limit: int = 4) -> list[Pro
         candidates = candidates.filter(category_id=product.category_id)
     else:
         candidates = candidates.filter(product_type=product.product_type)
-    fallback = list(candidates.order_by("-popularity_score", "-purchase_count", "-created_at")[:limit])
+    fallback = _rank_popular_products(list(candidates), limit=limit)
     for item in fallback:
         item.recommendation_mode = "popular_fallback"
-        item.recommendation_reason = "از انتخاب‌های پرطرفدار فروشگاه"
     return fallback
 
 
