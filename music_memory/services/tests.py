@@ -154,6 +154,42 @@ class MusicKnowledgeReindexFallbackTests(TestCase):
         self.assertTrue(results)
 
 
+class MusicSongIndexBatchFailureTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_failed_song_batch_does_not_stop_later_batches(self):
+        failed_song = self.create_song("Song With Temporary Embedding Failure")
+        successful_song = self.create_song("Song Indexed After Failure")
+
+        with patch.object(
+            EmbeddingService,
+            "encode_documents",
+            side_effect=[
+                EmbeddingServiceError("temporary model failure"),
+                [[0.1, 0.2, 0.3]],
+            ],
+        ):
+            result = MusicIndexingService.index_published_songs(batch_size=1)
+
+        self.assertEqual(result["failed"], 1)
+        self.assertEqual(result["indexed"], 1)
+        self.assertEqual(result["failed_song_ids"], [failed_song.pk])
+        failed_memory = MusicSongMemory.objects.get(song=failed_song)
+        successful_memory = MusicSongMemory.objects.get(song=successful_song)
+        self.assertEqual(
+            failed_memory.index_status, MusicSongMemory.IndexStatus.FAILED
+        )
+        self.assertIn(failed_song.title, failed_memory.searchable_text)
+        self.assertEqual(
+            successful_memory.index_status, MusicSongMemory.IndexStatus.READY
+        )
+        fallback_hits = MusicRetriever.search_songs(
+            [], top_k=5, query_text="Song With Temporary Embedding Failure"
+        )
+        self.assertIn(
+            failed_song.pk,
+            [memory.song_id for _score, memory in fallback_hits],
+        )
+
+
 class MusicRetrieverFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):
     def test_song_lexical_search_works_when_embedding_model_is_different(self):
         song = self.create_song("Pink Floyd - The Wall")
