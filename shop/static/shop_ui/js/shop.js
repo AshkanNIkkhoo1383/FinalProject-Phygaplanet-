@@ -34,6 +34,59 @@
     }).catch(() => { /* Cart UX remains available if analytics is temporarily offline. */ });
   }
 
+  function setupProductDwellTracking() {
+    const page = document.querySelector('[data-product-view-id][data-view-interaction-id]');
+    const endpoint = document.body?.dataset.viewTrackUrl;
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
+    if (!page || !endpoint || !csrf || !window.fetch) return;
+
+    const productId = Number(page.dataset.productViewId);
+    const interactionId = Number(page.dataset.viewInteractionId);
+    if (!Number.isInteger(productId) || productId <= 0
+      || !Number.isInteger(interactionId) || interactionId <= 0) return;
+
+    let accumulatedMs = 0;
+    let visibleSince = document.visibilityState === 'visible' ? performance.now() : null;
+    let lastReportedSeconds = 0;
+
+    const reportVisibleTime = () => {
+      if (visibleSince !== null) {
+        accumulatedMs += Math.max(0, performance.now() - visibleSince);
+        visibleSince = null;
+      }
+
+      const dwellSeconds = Math.min(3600, Math.floor(accumulatedMs / 1000));
+      if (dwellSeconds < 2 || dwellSeconds <= lastReportedSeconds) return;
+      lastReportedSeconds = dwellSeconds;
+
+      fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: true,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrf
+        },
+        body: JSON.stringify({
+          product_id: productId,
+          interaction_id: interactionId,
+          dwell_time_seconds: dwellSeconds
+        })
+      }).catch(() => {
+        // A failed analytics request must never interrupt the shopping flow.
+      });
+    };
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        reportVisibleTime();
+      } else if (visibleSince === null) {
+        visibleSince = performance.now();
+      }
+    });
+    window.addEventListener('pagehide', reportVisibleTime, { once: true });
+  }
+
   function cartQuantity(cart = readCart()) {
     return cart.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
   }
@@ -356,6 +409,7 @@
     setupMobileMenu();
     setupQuantityControl();
     setupCatalog();
+    setupProductDwellTracking();
     updateCartCount();
     renderCart();
     renderCheckoutSummary();
