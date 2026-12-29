@@ -116,7 +116,7 @@ def smalltalk_reply(intent, assistant, message=""):
     if intent not in _PHRASE_GROUPS:
         return None
     assistant_key = "dj_austin" if assistant in {"dj_austin", "austin"} else "mike"
-    has_persian = bool(re.search(r"[\\u0600-\\u06FF]", str(message or "")))
+    has_persian = any(1536 <= ord(character) <= 1791 for character in str(message or ""))
     has_latin = bool(re.search(r"[A-Za-z]", str(message or "")))
     if has_latin and not has_persian:
         return _EN_REPLIES[assistant_key][intent]
