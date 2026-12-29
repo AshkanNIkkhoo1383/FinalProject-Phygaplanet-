@@ -88,11 +88,13 @@ Only classify it.
     )
 
     SHOP_INTENT_TERMS = (
-        "قیمت", "موجودی", "موجود",
-        "معرفی", "پیشنهاد", "خرید",
-        "بخرم", "میخوام", "می خواهم",
-        "می خواهم", "دنبال", "هدیه",
-        "ارزان", "ارزون", "مقایسه",
+        "قیمت", "موجودی", "موجود", "موجوده",
+        "دارین", "دارید", "چه مدل", "چی دارین",
+        "معرفی محصول", "پیشنهاد محصول", "خرید",
+        "بخرم", "میخوام", "می خواهم", "می‌خوام",
+        "دنبال خرید", "هدیه", "ارزان", "ارزون",
+        "مقایسه محصول", "buy", "price", "in stock",
+        "available", "looking for", "for sale",
     )
 
     @staticmethod
@@ -105,46 +107,25 @@ Only classify it.
 
     @classmethod
     def _is_obvious_shop_request(cls, message):
-
         text = cls._normalize_text(message)
+        padded_text = f" {text} "
 
-        product_terms = [
-            cls._normalize_text(term)
-            for term in cls.SHOP_PRODUCT_TERMS
-        ]
-
-        if any(
-            term in f" {text} "
+        product_terms = (
+            cls.SHOP_PRODUCT_TERMS + cls.GENERIC_PRODUCT_TERMS
+        )
+        has_product = any(
+            f" {cls._normalize_text(term)} " in padded_text
             for term in product_terms
-        ):
-            return True
-
-        generic_terms = [
-            cls._normalize_text(term)
-            for term in cls.GENERIC_PRODUCT_TERMS
-        ]
-
-        intent_terms = [
-            cls._normalize_text(term)
-            for term in cls.SHOP_INTENT_TERMS
-        ]
-
-        has_generic_product = any(
-            term in f" {text} "
-            for term in generic_terms
         )
-
         has_shopping_intent = any(
-            term in text
-            for term in intent_terms
+            cls._normalize_text(term) in text
+            for term in cls.SHOP_INTENT_TERMS
         )
 
-        has_price = bool(re.search(r"\d+", text))
-
-        return (
-            has_generic_product
-            and (has_shopping_intent or has_price)
-        )
+        # A word such as "album" can refer to music discovery or a physical
+        # product. Only short-circuit the LLM classifier when both a product
+        # and a clear shopping intent are present.
+        return has_product and has_shopping_intent
 
     @classmethod
     def classify(cls, user_message):
