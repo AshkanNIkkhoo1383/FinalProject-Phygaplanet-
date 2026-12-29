@@ -124,7 +124,16 @@ def conversation_messages(request, public_id):
         conversation = _conversation_for_request(request, public_id=public_id)
     except ConversationAccessError as exc:
         raise Http404 from exc
-    messages = list(conversation.messages.values("role", "content", "created_at"))
+    try:
+        limit = int(request.GET.get("limit", 100))
+    except (TypeError, ValueError):
+        limit = 100
+    limit = max(1, min(limit, 100))
+    messages = list(
+        conversation.messages.order_by("-created_at", "-id")
+        .values("role", "content", "created_at")[:limit]
+    )
+    messages.reverse()
     return JsonResponse({
         "conversation_id": str(conversation.public_id),
         "messages": [
