@@ -1,6 +1,7 @@
 import math
 import re
 import unicodedata
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.db.models import F, Q
@@ -176,6 +177,9 @@ class MusicRetriever:
 
     @staticmethod
     def _bump_chunk_access(ids):
+        # Document-level lexical fallback hits have synthetic string IDs and
+        # are not persisted chunks, so only update real database chunk IDs.
+        ids = [item_id for item_id in ids if isinstance(item_id, int)]
         if ids:
             MusicKnowledgeChunk.objects.filter(pk__in=ids).update(
                 access_count=F("access_count") + 1,
@@ -282,6 +286,7 @@ class MusicRetriever:
         lexical_objects = []
         if query_text and query_text.strip():
             lexical_ranked = []
+            active_document_ids = {chunk.document_id for chunk in candidates}
             for chunk in candidates:
                 document = chunk.document
                 score = _lexical_score(query_text, [
@@ -290,6 +295,37 @@ class MusicRetriever:
                 ])
                 if score > 0:
                     lexical_ranked.append((score, chunk))
+
+            # A published document may not have chunks yet (for example, its
+            # first embedding attempt failed). Search its current text directly
+            # rather than making the entire knowledge record invisible.
+            fallback_documents = (
+                MusicKnowledgeDocument.objects.filter(
+                    status=MusicKnowledgeDocument.Status.PUBLISHED
+                )
+                .exclude(pk__in=active_document_ids)
+                .order_by("pk")[:candidate_limit]
+            )
+            for document in fallback_documents:
+                document_text = document.get_rag_text()
+                score = _lexical_score(query_text, [
+                    document.title,
+                    document.question,
+                    document.answer,
+                    document.content,
+                    " ".join(document.tags or []),
+                    document_text,
+                ])
+                if score > 0:
+                    lexical_ranked.append((
+                        score,
+                        SimpleNamespace(
+                            pk=f"document:{document.pk}",
+                            document=document,
+                            content=document_text,
+                        ),
+                    ))
+
             lexical_ranked.sort(key=lambda pair: pair[0], reverse=True)
             lexical_objects = [chunk for _, chunk in lexical_ranked[:max(top_k * 4, 20)]]
 
