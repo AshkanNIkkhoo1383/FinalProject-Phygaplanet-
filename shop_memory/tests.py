@@ -250,6 +250,16 @@ class MikeSmalltalkRegressionTests(SimpleTestCase):
             {"key": "blue", "label": "آبی", "raw": "یه ماگ رنگ آبی می‌خوام"},
         )
 
+    def test_negated_color_is_not_treated_as_the_requested_variant(self):
+        requested = MikeRAG._infer_requested_color(
+            "ماگ آبی نمی‌خوام، سفید می‌خوام"
+        )
+        self.assertEqual(requested["key"], "white")
+
+    def test_persian_color_shade_is_recognized(self):
+        requested = MikeRAG._infer_requested_color("یه ماگ سبز لیمویی می‌خوام")
+        self.assertEqual(requested["key"], "lime_green")
+
     def test_color_unavailable_answer_labels_white_item_as_an_alternative(self):
         product = SimpleNamespace(
             pk=41,
