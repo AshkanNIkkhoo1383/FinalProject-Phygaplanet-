@@ -132,6 +132,7 @@ class LLMClient:
             else int(max_output_tokens)
         )
 
+        
         payload = {
             "model": config.model_name,
             "messages": messages,
@@ -140,18 +141,21 @@ class LLMClient:
             "stream": False,
         }
 
+        if config.provider == LLMConfiguration.Provider.OLLAMA:
+            payload["reasoning_effort"] = "none"
+
         # ---------------------------------------------
         # Send HTTP Request
         # ---------------------------------------------
 
         try:
-
             response = requests.post(
                 endpoint,
-                headers=headers,
                 json=payload,
-                timeout=config.timeout_seconds
+                headers=headers,
+                timeout=config.timeout_seconds,
             )
+
 
             response.raise_for_status()
 
