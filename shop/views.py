@@ -113,6 +113,7 @@ def product_list(request):
             "collection_name",
             "short_description",
             "description",
+            "category__name",
         )
         for raw_token in query.split():
             token = raw_token.strip()
