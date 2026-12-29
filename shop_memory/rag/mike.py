@@ -225,7 +225,9 @@ Rules:
         return requested_key == actual_key
 
     @classmethod
-    def _color_unavailable_answer(cls, requested_color, product_type, alternatives):
+    def _color_unavailable_answer(
+        cls, requested_color, product_type, alternatives, *, reason="not_found"
+    ):
         requested_label = requested_color["label"]
         type_label = {
             "mug": "ماگ",
@@ -239,15 +241,23 @@ Rules:
             "tote_bag": "کیف پارچه‌ای",
             "collectible": "کالای کلکسیونی",
         }.get(product_type, "این کالا")
+        if reason == "out_of_stock":
+            opening = (
+                f"رنگ {requested_label} برای {type_label} در کاتالوگ ثبت شده، "
+                "اما در حال حاضر هیچ نمونه‌ی قابل‌خریدی از این رنگ موجود نیست."
+            )
+        else:
+            opening = (
+                f"رنگ {requested_label} برای {type_label} در محصولات فعلی فروشگاه پیدا نکردم."
+            )
         if not alternatives:
             return (
-                f"رنگ {requested_label} برای {type_label} در اطلاعات فعلی فروشگاه پیدا نکردم. "
-                "فعلاً جایگزین دیگری با رنگ مشخص و قابل‌تأیید ندارم؛ نمی‌خواهم رنگ محصولی را حدس بزنم."
+                f"{opening} فعلاً جایگزین دیگری با رنگ مشخص و قابل‌تأیید ندارم؛ "
+                "نمی‌خواهم رنگ محصولی را حدس بزنم."
             )
 
         lines = [
-            f"رنگ {requested_label} برای {type_label} در محصولات فعلی پیدا نکردم؛ "
-            "پس هیچ‌کدام از گزینه‌های زیر را به‌عنوان رنگ درخواستی تو معرفی نمی‌کنم."
+            f"{opening} بنابراین گزینه‌های زیر رنگ درخواستی تو نیستند و فقط جایگزین‌اند."
         ]
         for memory in alternatives[:2]:
             product = memory.product
@@ -481,11 +491,24 @@ Rules:
                 query_text=query,
             )
 
-            # If a requested color is unavailable, run a second retrieval
-            # without only that color constraint. Alternatives are accepted
-            # solely when the live structured product attributes state another
-            # color; they are never presented as satisfying the requested one.
-            if requested_color and not products:
+            # A requested color is a purchasable match only when at least
+            # one live product of that color is currently in stock (or allows
+            # backorder). If the color is absent or out of stock, look for a
+            # differently colored, in-stock alternative without the color filter.
+            color_unavailability_reason = None
+            if requested_color:
+                available_color_matches = [
+                    item for item in products
+                    if bool(getattr(item.product, "is_in_stock", False))
+                ]
+                if available_color_matches:
+                    products = available_color_matches
+                else:
+                    color_unavailability_reason = (
+                        "out_of_stock" if products else "not_found"
+                    )
+
+            if requested_color and color_unavailability_reason:
                 alternative_filters = dict(retrieval_filters)
                 alternative_filters.pop("color", None)
                 alternative_candidates = ShopRetriever.search_products(
@@ -510,7 +533,10 @@ Rules:
                 return {
                     "status": "answered" if alternatives else "no_results",
                     "answer": cls._color_unavailable_answer(
-                        requested_color, inferred_product_type, alternatives
+                        requested_color,
+                        inferred_product_type,
+                        alternatives,
+                        reason=color_unavailability_reason,
                     ),
                     "product_ids": [
                         getattr(item, "product_id", item.product.pk)
