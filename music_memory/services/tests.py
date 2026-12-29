@@ -112,6 +112,48 @@ class MusicMemoryDatabaseTestMixin:
         return song
 
 
+class MusicKnowledgeReindexFallbackTests(TestCase):
+    def test_unchanged_chunks_remain_available_for_lexical_search_if_reembedding_fails(self):
+        document = MusicKnowledgeDocument.objects.create(
+            title="Ambient electronic music guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Ambient electronic music uses atmosphere and texture.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+        parts = MusicIndexingService.split_text(document.get_rag_text())
+        old_chunks = [
+            MusicKnowledgeChunk(
+                document=document,
+                chunk_index=index,
+                content=part,
+                embedding=[0.1, 0.2, 0.3],
+                embedding_model=f"{EmbeddingService.model_name()}-previous",
+                is_embedded=True,
+            )
+            for index, part in enumerate(parts)
+        ]
+        MusicKnowledgeChunk.objects.bulk_create(old_chunks)
+
+        with patch.object(
+            EmbeddingService,
+            "encode_documents",
+            side_effect=EmbeddingServiceError("embedding service unavailable"),
+        ):
+            with self.assertRaises(EmbeddingServiceError):
+                MusicIndexingService.index_knowledge_document(document)
+
+        self.assertTrue(
+            MusicKnowledgeChunk.objects.filter(
+                document=document,
+                is_embedded=True,
+            ).exists()
+        )
+        results = MusicRetriever.search_knowledge(
+            [], top_k=5, query_text="ambient electronic music"
+        )
+        self.assertTrue(results)
+
+
 class MusicRetrieverFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):
     def test_song_lexical_search_works_when_embedding_model_is_different(self):
         song = self.create_song("Pink Floyd - The Wall")
