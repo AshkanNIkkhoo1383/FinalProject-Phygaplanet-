@@ -107,7 +107,6 @@ Rules:
     @classmethod
     def _identify_color(cls, value, *, honor_negation=True):
         normalized_text = cls._normalize_query_text(value)
-        text = f" {normalized_text} "
         for color_key, label, aliases in cls.COLOR_RULES:
             for alias in sorted(aliases, key=len, reverse=True):
                 normalized_alias = cls._normalize_query_text(alias)
