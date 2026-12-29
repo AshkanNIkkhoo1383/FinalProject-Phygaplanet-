@@ -425,7 +425,8 @@ body.shop-site.music-site {
 .music-site .messages .message { color: #e9ffe0; background: rgba(102, 168, 45, .16); border: 1px solid rgba(196, 255, 77, .24); }
 .music-site .messages .message.error { color: #ffd2e6; background: rgba(255, 63, 159, .12); border-color: rgba(255, 63, 159, .3); }
 .music-site .site-footer {
-  padding-top: 42px;
+  display: block;
+  padding: 42px 0 0;
   background: #080512;
   border-top: 1px solid rgba(53, 237, 255, .2);
 }
