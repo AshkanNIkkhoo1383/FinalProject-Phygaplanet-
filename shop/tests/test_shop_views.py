@@ -55,6 +55,24 @@ class ShopPageTests(TestCase):
         self.assertContains(response, candidate.name)
         self.assertContains(response, "پیشنهاد شخصی")
 
+    def test_catalog_recommended_sort_uses_weighted_engagement(self):
+        Product.objects.filter(pk=self.product.pk).update(purchase_count=2)
+        newer_product = Product.objects.create(
+            name="Newer Viewed Album",
+            product_type="album",
+            category=self.category,
+            status="published",
+            price=Decimal("800000"),
+            stock_quantity=2,
+            view_count=5,
+        )
+
+        response = self.client.get(reverse("shop:product_list"))
+
+        self.assertEqual(response.status_code, 200)
+        names = [item["name"] for item in response.context["products"]]
+        self.assertLess(names.index(self.product.name), names.index(newer_product.name))
+
     def test_product_detail_records_view_interaction(self):
         response = self.client.get(reverse("shop:product_detail", kwargs={"slug": self.product.slug}))
         self.assertEqual(response.status_code, 200)
