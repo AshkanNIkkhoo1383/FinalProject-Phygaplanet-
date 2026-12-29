@@ -263,6 +263,12 @@ class OrdersAdminPanelTests(TestCase):
         self.assertIsNotNone(finders.find("orders/css/orders-admin.css"))
         self.assertIsNotNone(finders.find("orders/css/orders.css"))
 
+    def test_my_orders_page_loads_its_versioned_stylesheet(self):
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("orders:my_orders"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "orders/css/orders.css?v=20261230-2")
+
     def test_staff_can_open_orders_dashboard_list_and_detail(self):
         self.client.force_login(self.staff_user)
         urls = [
