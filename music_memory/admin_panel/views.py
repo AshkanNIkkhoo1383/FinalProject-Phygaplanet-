@@ -24,6 +24,9 @@ from music_memory.models import (
 )
 from music_memory.services.indexing import MusicIndexingService
 from music_memory.services.memory_manager import MusicMemoryManager
+from music_memory.services.embeddings import EmbeddingService
+from music_memory.services.exceptions import EmbeddingServiceError
+from music_memory.services.retriever import MusicRetriever
 from shop_memory.models import LLMConfiguration
 
 from .forms import (
@@ -63,6 +66,19 @@ def dashboard(request):
         "song_count": song_count,
         "published_songs": published_count,
         "draft_songs": Song.objects.filter(status=Song.Status.DRAFT).count(),
+        "draft_ready_memories": MusicSongMemory.objects.filter(
+            song__status=Song.Status.DRAFT,
+            index_status=MusicSongMemory.IndexStatus.READY,
+        ).count(),
+        "draft_failed_memories": MusicSongMemory.objects.filter(
+            song__status=Song.Status.DRAFT,
+            index_status=MusicSongMemory.IndexStatus.FAILED,
+        ).count(),
+        "draft_unindexed_memories": max(
+            Song.objects.filter(status=Song.Status.DRAFT).count()
+            - MusicSongMemory.objects.filter(song__status=Song.Status.DRAFT).count(),
+            0,
+        ),
         "archived_songs": Song.objects.filter(status=Song.Status.ARCHIVED).count(),
         "artist_count": Artist.objects.count(),
         "profile_count": UserMusicProfile.objects.count(),
@@ -94,6 +110,49 @@ def dashboard(request):
         "song_percent": round(ready_count * 100 / max(published_count, 1)),
     }
     return render(request, "music_memory/admin_panel/dashboard.html", context)
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def draft_preview(request):
+    """Staff-only search preview for indexed draft songs; never used by public DJ Austin."""
+    query = request.GET.get("q", "").strip()[:2500]
+    draft_count = Song.objects.filter(status=Song.Status.DRAFT).count()
+    draft_memory_count = MusicSongMemory.objects.filter(
+        song__status=Song.Status.DRAFT
+    ).count()
+    results = []
+    retrieval_mode = ""
+    embedding_warning = ""
+
+    if query:
+        try:
+            query_vector = EmbeddingService.encode_query(query)
+            retrieval_mode = "semantic + lexical"
+        except EmbeddingServiceError:
+            query_vector = None
+            retrieval_mode = "lexical fallback"
+            embedding_warning = (
+                "مدل embedding در دسترس نبود؛ نتایج فقط با جست‌وجوی متنی رتبه‌بندی شده‌اند."
+            )
+        results = MusicRetriever.search_draft_songs_for_admin(
+            query_vector,
+            top_k=10,
+            query_text=query,
+        )
+
+    return render(request, "music_memory/admin_panel/draft_preview.html", {
+        "query": query,
+        "results": results,
+        "draft_count": draft_count,
+        "draft_memory_count": draft_memory_count,
+        "draft_ready_count": MusicSongMemory.objects.filter(
+            song__status=Song.Status.DRAFT,
+            index_status=MusicSongMemory.IndexStatus.READY,
+        ).count(),
+        "draft_unindexed_count": max(draft_count - draft_memory_count, 0),
+        "retrieval_mode": retrieval_mode,
+        "embedding_warning": embedding_warning,
+    })
 
 
 @staff_member_required(login_url=LOGIN_URL)
@@ -464,8 +523,24 @@ def run_indexing(request):
                 messages.success(request, text)
         except Exception as exc:
             messages.error(request, f"ایندکس اسناد دانش انجام نشد: {type(exc).__name__}: {exc}")
+    elif action == "draft_songs":
+        try:
+            result = MusicMemoryManager.index_draft_songs_for_preview(force=force)
+            text = (
+                f"قطعه‌های پیش‌نویس ایندکس‌شده برای پیش‌نمایش: {result['indexed']}، "
+                f"بدون تغییر: {result['skipped']}، ناموفق: {result['failed']}، "
+                f"کل: {result['total']}."
+            )
+            if result["failed"]:
+                messages.warning(request, text + " جزئیات خطا در خروجی دستور index_music_memory قابل مشاهده است.")
+            else:
+                messages.success(request, text)
+        except Exception as exc:
+            messages.error(request, f"ایندکس آزمایشی قطعه‌های پیش‌نویس انجام نشد: {type(exc).__name__}: {exc}")
     else:
         messages.error(request, "عملیات ایندکس نامعتبر است.")
+    if action == "draft_songs":
+        return redirect("music_memory_admin:draft_preview")
     return redirect("music_memory_admin:dashboard")
 
 
