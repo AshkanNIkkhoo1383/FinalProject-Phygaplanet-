@@ -113,7 +113,7 @@ Rules:
                 if not normalized_alias:
                     continue
                 match = re.search(
-                    r"(?<!\\w)" + re.escape(normalized_alias) + r"(?!\\w)",
+                    r"(?<!\w)" + re.escape(normalized_alias) + r"(?!\w)",
                     normalized_text,
                 )
                 if not match:
