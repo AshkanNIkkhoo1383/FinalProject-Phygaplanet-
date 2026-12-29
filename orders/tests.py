@@ -1,11 +1,13 @@
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.contrib.sessions.backends.db import SessionStore
 from django.urls import reverse
 
+from orders.admin import OrderAdminForm
 from orders.models import Order, OrderItem, OrderStatusHistory, Payment
 from orders.services.checkout import (
     OrderCreationError,
@@ -215,3 +217,114 @@ class OrderPaymentFlowTests(TestCase):
         self.assertEqual(response.status_code, 403)
         self.assertEqual(order.payment_status, Order.PaymentStatus.PENDING)
         self.assertFalse(Payment.objects.filter(order=order).exists())
+
+
+
+class OrdersAdminPanelTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.staff_user = user_model.objects.create_user(
+            username="orders-staff",
+            email="orders-staff@example.com",
+            password="StrongTestPassword123!",
+            is_staff=True,
+        )
+        self.customer = user_model.objects.create_user(
+            username="orders-customer",
+            email="orders-customer@example.com",
+            password="StrongTestPassword123!",
+            is_staff=False,
+        )
+        self.order = Order.objects.create(
+            full_name="Admin Panel Buyer",
+            phone="09120000000",
+            city="Kerman",
+            address="Admin panel test address",
+            currency_code="IRR",
+            subtotal=Decimal("125000"),
+            total_amount=Decimal("125000"),
+            status=Order.Status.PENDING_PAYMENT,
+            payment_status=Order.PaymentStatus.PENDING,
+        )
+
+    def test_staff_can_open_orders_dashboard_list_and_detail(self):
+        self.client.force_login(self.staff_user)
+        urls = [
+            reverse("orders_admin:dashboard"),
+            reverse("orders_admin:list"),
+            reverse("orders_admin:detail", kwargs={"pk": self.order.pk}),
+        ]
+        for url in urls:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertEqual(response.status_code, 200)
+
+    def test_non_staff_cannot_open_orders_admin_panel(self):
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("orders_admin:dashboard"))
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/admin/login/", response.url)
+
+    def test_unpaid_order_cannot_be_advanced_to_shipping(self):
+        self.client.force_login(self.staff_user)
+        response = self.client.post(
+            reverse("orders_admin:status_update", kwargs={"pk": self.order.pk}),
+            {"status": Order.Status.SHIPPED, "note": "این وضعیت نباید ثبت شود."},
+        )
+        self.order.refresh_from_db()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.order.status, Order.Status.PENDING_PAYMENT)
+        self.assertEqual(self.order.payment_status, Order.PaymentStatus.PENDING)
+        self.assertFalse(OrderStatusHistory.objects.filter(order=self.order).exists())
+
+    def test_unpaid_order_can_be_cancelled_and_history_is_recorded(self):
+        self.client.force_login(self.staff_user)
+        self.client.post(
+            reverse("orders_admin:status_update", kwargs={"pk": self.order.pk}),
+            {"status": Order.Status.CANCELLED, "note": "لغو به درخواست مشتری"},
+        )
+        self.order.refresh_from_db()
+        history = OrderStatusHistory.objects.get(order=self.order)
+        self.assertEqual(self.order.status, Order.Status.CANCELLED)
+        self.assertEqual(history.from_status, Order.Status.PENDING_PAYMENT)
+        self.assertEqual(history.to_status, Order.Status.CANCELLED)
+        self.assertEqual(history.changed_by, self.staff_user)
+
+    def test_paid_order_can_move_to_shipping_and_history_is_recorded(self):
+        self.order.status = Order.Status.PROCESSING
+        self.order.payment_status = Order.PaymentStatus.PAID
+        self.order.save(update_fields=["status", "payment_status", "updated_at"])
+        Payment.objects.create(
+            order=self.order,
+            status=Payment.Status.SUCCEEDED,
+            amount=self.order.total_amount,
+            currency_code=self.order.currency_code,
+            transaction_reference="TEST-ADMIN-PANEL-0001",
+            is_test=True,
+        )
+        self.client.force_login(self.staff_user)
+        self.client.post(
+            reverse("orders_admin:status_update", kwargs={"pk": self.order.pk}),
+            {"status": Order.Status.SHIPPED, "note": "مرسوله تحویل پست شد."},
+        )
+        self.order.refresh_from_db()
+        history = OrderStatusHistory.objects.get(order=self.order)
+        self.assertEqual(self.order.status, Order.Status.SHIPPED)
+        self.assertEqual(history.to_status, Order.Status.SHIPPED)
+        self.assertEqual(history.changed_by, self.staff_user)
+
+    def test_native_admin_form_hides_shipping_status_for_unpaid_orders(self):
+        form = OrderAdminForm(instance=self.order)
+        choices = [value for value, label in form.fields["status"].choices]
+        self.assertIn(Order.Status.CANCELLED, choices)
+        self.assertNotIn(Order.Status.SHIPPED, choices)
+
+    def test_order_filters_and_search_are_preserved(self):
+        self.client.force_login(self.staff_user)
+        response = self.client.get(
+            reverse("orders_admin:list"),
+            {"q": "Admin Panel Buyer", "payment": "pending"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.order.order_number)
+        self.assertEqual(response.context["payment_status"], "pending")
