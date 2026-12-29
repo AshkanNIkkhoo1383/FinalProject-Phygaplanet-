@@ -7,7 +7,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Q, F
+from django.db.models import Q, F, Count
 from django.http import JsonResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -16,6 +16,7 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 
 from .forms import CheckoutForm, ProductReviewForm
 from .models import Product, ProductInteraction, ProductReview
+from music.models import Artist, Song
 from .services.catalog import UI_CATEGORIES, UI_TYPE_MAP, product_to_ui, published_products
 from .services.checkout import (
     CartValidationError,
@@ -65,6 +66,29 @@ def _detail_context(product, *, review_form=None, request=None):
         "review_form": review_form or ProductReviewForm(),
         "can_review": True,
     }
+
+
+@require_GET
+def site_home(request):
+    """Render the PhygaPlanet night dashboard with real published catalog artists."""
+    featured_artists = (
+        Artist.objects.filter(songs__status=Song.Status.PUBLISHED)
+        .annotate(
+            published_song_count=Count(
+                "songs",
+                filter=Q(songs__status=Song.Status.PUBLISHED),
+                distinct=True,
+            )
+        )
+        .distinct()
+        .order_by("-published_song_count", "name")[:8]
+    )
+    return render(request, "shop_ui/site_home.html", {
+        "featured_artists": featured_artists,
+        "artist_total": Artist.objects.filter(
+            songs__status=Song.Status.PUBLISHED
+        ).distinct().count(),
+    })
 
 
 @require_GET
