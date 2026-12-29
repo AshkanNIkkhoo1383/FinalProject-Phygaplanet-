@@ -3,22 +3,73 @@
 {% block title %}سفارش‌های من | PhygaPlanet{% endblock %}
 {% block extra_css %}<link rel="stylesheet" href="{% static 'orders/css/orders.css' %}">{% endblock %}
 {% block content %}
-<section class="orders-hero"><div class="orders-container"><span class="orders-kicker">JOEY · YOUR PERSONAL SPACE</span><h1>سفارش‌های <em>من</em></h1><p>همه یادگاری‌هایی که از PhygaPlanet انتخاب کرده‌ای، اینجا جمع شده‌اند.</p></div></section>
+<section class="orders-hero">
+  <div class="orders-container orders-hero-inner">
+    <div>
+      <span class="orders-kicker">JOEY · YOUR PERSONAL SPACE</span>
+      <h1>سفارش‌های <em>من</em></h1>
+      <p>از ثبت سفارش تا پرداخت و تحویل، همه‌چیز را یک‌جا دنبال کن.</p>
+    </div>
+    <div class="orders-hero-art" aria-hidden="true"><span>PG</span><i>✦</i><b>01</b></div>
+  </div>
+</section>
+
 <section class="orders-container orders-section">
-  <div class="orders-heading"><div><span class="orders-kicker">ORDER HISTORY</span><h2>تاریخچه خرید</h2></div><span class="orders-count">{{ page_obj.paginator.count }} سفارش</span></div>
+  <div class="orders-stats">
+    <article class="orders-stat"><span class="orders-stat-icon">▤</span><div><small>همه سفارش‌ها</small><strong>{{ orders_total }}</strong></div></article>
+    <article class="orders-stat orders-stat-pending"><span class="orders-stat-icon">◷</span><div><small>در انتظار پرداخت</small><strong>{{ pending_payment_count }}</strong></div></article>
+    <article class="orders-stat orders-stat-paid"><span class="orders-stat-icon">✓</span><div><small>پرداخت‌شده</small><strong>{{ paid_count }}</strong></div></article>
+  </div>
+
+  <div class="orders-heading">
+    <div><span class="orders-kicker">ORDER HISTORY</span><h2>تاریخچه خرید</h2><p>سفارش‌ها بر اساس جدیدترین تاریخ ثبت مرتب شده‌اند.</p></div>
+    <a class="orders-outline orders-heading-cta" href="{% url 'shop:product_list' %}">کشف کالاهای بیشتر <span>↗</span></a>
+  </div>
+
   {% if page_obj.object_list %}
     <div class="orders-list">
       {% for order in page_obj.object_list %}
       <article class="order-card">
-        <div class="order-card-top"><div><span class="order-muted">شماره سفارش</span><strong>{{ order.order_number }}</strong></div><span class="order-status status-{{ order.status }}">{{ order.get_status_display }}</span></div>
-        <div class="order-card-meta"><span>ثبت: {{ order.created_at|date:"Y/m/d - H:i" }}</span><span>{{ order.items.count }} ردیف کالا</span><span class="order-amount">{{ order.total_display|floatformat:0 }} {{ order.display_currency }}</span></div>
-        <div class="order-card-bottom"><span class="payment-state">پرداخت: {{ order.get_payment_status_display }}{% if order.payment.is_test %} · آزمایشی{% endif %}</span><a class="order-link" href="{% url 'orders:track' tracking_token=order.tracking_token %}">مشاهده و پیگیری <span>←</span></a></div>
+        <div class="order-card-top">
+          <div class="order-number-block"><span class="order-muted">شماره سفارش</span><strong>{{ order.order_number }}</strong></div>
+          <div class="order-badges">
+            <span class="order-status status-{{ order.status }}">{{ order.get_status_display }}</span>
+            <span class="payment-status payment-{{ order.payment_status }}">{{ order.get_payment_status_display }}</span>
+          </div>
+        </div>
+        <div class="order-card-meta">
+          <span><i>◷</i> {{ order.created_at|date:"Y/m/d - H:i" }}</span>
+          <span><i>▣</i> {{ order.items.count }} ردیف کالا</span>
+          <strong class="order-amount">{{ order.total_display|floatformat:0 }} {{ order.display_currency }}</strong>
+        </div>
+        <div class="order-card-bottom">
+          {% if order.payment_status == "pending" %}
+            <span class="payment-hint"><b></b> منتظر تأیید پرداخت آزمایشی</span>
+          {% elif order.payment_status == "paid" %}
+            <span class="payment-hint payment-hint-paid"><b></b> پرداخت ثبت شده{% if order.payment.is_test %} · آزمایشی{% endif %}</span>
+          {% else %}
+            <span class="payment-hint">{{ order.get_payment_status_display }}</span>
+          {% endif %}
+          <a class="order-link" href="{% url 'orders:track' tracking_token=order.tracking_token %}">مشاهده جزئیات و پیگیری <span>←</span></a>
+        </div>
       </article>
       {% endfor %}
     </div>
-    {% if page_obj.has_other_pages %}<nav class="orders-pagination" aria-label="صفحه‌بندی">{% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">قبلی</a>{% endif %}<span>{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>{% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">بعدی</a>{% endif %}</nav>{% endif %}
+    {% if page_obj.has_other_pages %}
+      <nav class="orders-pagination" aria-label="صفحه‌بندی سفارش‌ها">
+        {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">قبلی</a>{% endif %}
+        <span>صفحه {{ page_obj.number }} از {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">بعدی</a>{% endif %}
+      </nav>
+    {% endif %}
   {% else %}
-    <div class="orders-empty"><span class="empty-mark">Joey ✦</span><h3>هنوز سفارشی ثبت نکرده‌ای.</h3><p>اولین یادگاری موسیقی‌ات را از فروشگاه انتخاب کن.</p><a class="orders-primary" href="{% url 'shop:product_list' %}">رفتن به فروشگاه</a></div>
+    <div class="orders-empty">
+      <span class="orders-empty-art" aria-hidden="true">♛</span>
+      <span class="orders-kicker">YOUR STORY STARTS HERE</span>
+      <h3>هنوز سفارشی ثبت نکرده‌ای.</h3>
+      <p>اولین یادگاری موسیقی‌ات را انتخاب کن؛ وضعیت خریدهایت بعداً همین‌جا نمایش داده می‌شود.</p>
+      <a class="orders-primary" href="{% url 'shop:product_list' %}">رفتن به فروشگاه <span>←</span></a>
+    </div>
   {% endif %}
 </section>
 {% endblock %}
