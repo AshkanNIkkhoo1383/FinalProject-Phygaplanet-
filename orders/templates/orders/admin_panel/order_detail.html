@@ -1,0 +1,87 @@
+{% extends "orders/admin_panel/base.html" %}
+{% block title %}{{ order.order_number }}{% endblock %}
+{% block page_heading %}جزئیات و مدیریت سفارش{% endblock %}
+{% block content %}
+<div class="oa-detail-heading">
+  <div><a class="oa-back-inline" href="{% url 'orders_admin:list' %}">← بازگشت به فهرست سفارش‌ها</a><span class="oa-kicker">ORDER / {{ order.created_at|date:"Y/m/d" }}</span><h2>{{ order.order_number }}</h2><p>{{ order.created_at|date:"Y/m/d - H:i" }} · {{ order.full_name }} · {{ order.phone }}</p></div>
+  <div class="oa-detail-badges"><span class="oa-badge oa-status-{{ order.status }}">{{ order.get_status_display }}</span><span class="oa-badge oa-payment-{{ order.payment_status }}">{{ order.get_payment_status_display }}</span></div>
+</div>
+
+<div class="oa-detail-grid">
+  <main class="oa-detail-main">
+    <section class="oa-panel">
+      <div class="oa-panel-heading"><div><span class="oa-kicker">PURCHASED ITEMS</span><h3>اقلام سفارش</h3><p>{{ order.items.count }} ردیف کالا</p></div><span class="oa-panel-icon">♫</span></div>
+      {% for item in order.items.all %}
+        <div class="oa-item-row">
+          <span class="oa-item-icon">♫</span>
+          <div class="oa-item-copy"><strong>{{ item.product_name }}</strong><small>{% if item.artist_name %}{{ item.artist_name }} · {% endif %}تعداد {{ item.quantity }}{% if item.sku %} · SKU {{ item.sku }}{% endif %}</small></div>
+          <b>{{ item.line_total_display|floatformat:0 }} <small>{{ item.display_currency }}</small></b>
+        </div>
+      {% empty %}<div class="oa-empty">برای این سفارش کالایی ثبت نشده است.</div>{% endfor %}
+    </section>
+
+    <section class="oa-panel">
+      <div class="oa-panel-heading"><div><span class="oa-kicker">CUSTOMER & DELIVERY</span><h3>اطلاعات گیرنده و تحویل</h3></div></div>
+      <dl class="oa-delivery-grid">
+        <div><dt>نام گیرنده</dt><dd>{{ order.full_name }}</dd></div>
+        <div><dt>شماره موبایل</dt><dd>{{ order.phone }}</dd></div>
+        {% if order.email %}<div><dt>ایمیل</dt><dd>{{ order.email }}</dd></div>{% endif %}
+        <div><dt>شهر</dt><dd>{{ order.city }}</dd></div>
+        <div class="wide"><dt>نشانی کامل</dt><dd>{{ order.address }}</dd></div>
+        {% if order.postal_code %}<div><dt>کد پستی</dt><dd>{{ order.postal_code }}</dd></div>{% endif %}
+        {% if order.customer_note %}<div class="wide"><dt>یادداشت مشتری</dt><dd>{{ order.customer_note }}</dd></div>{% endif %}
+        <div><dt>حساب کاربری</dt><dd>{% if order.user %}{{ order.user.username }}{% else %}خرید مهمان{% endif %}</dd></div>
+      </dl>
+    </section>
+
+    <section class="oa-panel">
+      <div class="oa-panel-heading"><div><span class="oa-kicker">STATUS HISTORY</span><h3>تاریخچه وضعیت</h3></div></div>
+      <div class="oa-timeline">
+      {% for event in order.status_history.all %}
+        <div class="oa-timeline-item"><span></span><div><strong>{{ event.get_to_status_display }}</strong><p>{{ event.note }}</p><small>{{ event.created_at|date:"Y/m/d H:i" }}{% if event.changed_by %} · {{ event.changed_by.username }}{% endif %}</small></div></div>
+      {% empty %}<div class="oa-empty">تاریخچه‌ای برای این سفارش ثبت نشده است.</div>{% endfor %}
+      </div>
+    </section>
+  </main>
+
+  <aside class="oa-detail-aside">
+    <section class="oa-panel oa-summary-panel">
+      <span class="oa-kicker">PAYMENT SUMMARY</span><h3>خلاصه مالی</h3>
+      <div class="oa-summary-row"><span>جمع کالاها</span><b>{{ subtotal_display|floatformat:0 }} {{ order.display_currency }}</b></div>
+      <div class="oa-summary-row"><span>هزینه ارسال</span><b>{{ shipping_display|floatformat:0 }} {{ order.display_currency }}</b></div>
+      <div class="oa-summary-row"><span>تخفیف</span><b>{{ discount_display|floatformat:0 }} {{ order.display_currency }}</b></div>
+      <div class="oa-summary-row total"><span>مبلغ نهایی</span><b>{{ order.total_display|floatformat:0 }} {{ order.display_currency }}</b></div>
+      {% if order.payment %}
+        <div class="oa-payment-receipt">
+          <strong>رسید پرداخت</strong>
+          <span>شناسه: {{ order.payment.transaction_reference }}</span>
+          <span>وضعیت: {{ order.payment.get_status_display }}</span>
+          <span>نوع: {% if order.payment.is_test %}آزمایشی{% else %}درگاه واقعی{% endif %}</span>
+          {% if order.payment.paid_at %}<span>زمان: {{ order.payment.paid_at|date:"Y/m/d H:i" }}</span>{% endif %}
+        </div>
+      {% else %}
+        <div class="oa-payment-pending"><strong>پرداختی ثبت نشده است.</strong><span>تا تکمیل پرداخت، سفارش نباید وارد پردازش یا ارسال شود.</span></div>
+      {% endif %}
+      {% if order.payment_status == "paid" %}
+        <form method="post" action="{% url 'orders_admin:status_update' pk=order.pk %}" class="oa-status-form">
+          {% csrf_token %}
+          <label for="admin-order-status">به‌روزرسانی مرحله سفارش</label>
+          <select id="admin-order-status" name="status">{% for value,label in status_choices %}<option value="{{ value }}" {% if value == order.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <label for="admin-order-note">یادداشت مدیر <small>(اختیاری)</small></label>
+          <textarea id="admin-order-note" name="note" rows="3" maxlength="500" placeholder="مثلاً مرسوله تحویل شرکت پست شد..."></textarea>
+          <button class="oa-primary oa-full-button" type="submit">ثبت وضعیت جدید <span>✓</span></button>
+        </form>
+      {% else %}
+        <form method="post" action="{% url 'orders_admin:status_update' pk=order.pk %}" class="oa-status-form">
+          {% csrf_token %}
+          <label for="admin-order-status">وضعیت سفارش پرداخت‌نشده</label>
+          <select id="admin-order-status" name="status">{% for value,label in status_choices %}<option value="{{ value }}" {% if value == order.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+          <p class="oa-form-help">برای سفارش پرداخت‌نشده فقط امکان حفظ وضعیت انتظار یا لغو سفارش وجود دارد. وضعیت پرداخت از این فرم قابل تغییر نیست.</p>
+          <button class="oa-primary oa-full-button" type="submit">ثبت وضعیت <span>✓</span></button>
+        </form>
+      {% endif %}
+      <a class="oa-outline-button oa-full-button" href="{% url 'orders:track' tracking_token=order.tracking_token %}" target="_blank" rel="noopener">مشاهده صفحه پیگیری مشتری ↗</a>
+    </section>
+  </aside>
+</div>
+{% endblock %}
