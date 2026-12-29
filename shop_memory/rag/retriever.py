@@ -232,6 +232,11 @@ class ShopRetriever:
             queryset = queryset.filter(
                 Q(product__stock_quantity__gt=0) | Q(product__allow_backorder=True)
             )
+        elif in_stock is False:
+            queryset = queryset.filter(
+                product__stock_quantity__lte=0,
+                product__allow_backorder=False,
+            )
         return queryset
 
     @classmethod
