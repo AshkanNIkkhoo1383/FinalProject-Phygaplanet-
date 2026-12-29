@@ -22,21 +22,26 @@ _NAME_TOKENS = (
 _PHRASE_GROUPS = {
     "greeting": {
         "سلام", "درود", "سلام علیک", "سلام علیکم",
-        "صبح بخیر", "عصر بخیر", "شب بخیر",
+        "صبح بخیر", "عصر بخیر", "شب بخیر", "خسته نباشی",
         "hi", "hello", "hey", "good morning", "good afternoon",
         "good evening", "good night",
     },
     "wellbeing": {
         "خوبی", "خوبی شما", "چطوری", "چطوری شما",
         "حالت چطوره", "حال شما چطوره", "چه خبر",
-        "اوضاع چطوره", "همه چی خوبه",
+        "اوضاع چطوره", "همه چی خوبه", "تو چطوری",
+        "خوبم", "خوبم مرسی", "خوبم ممنون", "من خوبم",
+        "من خوبم مرسی", "بد نیستم", "خوبه مرسی",
+        "مرسی تو چطوری", "ممنون تو چطوری",
         "how are you", "how are you doing", "how s it going",
         "how are things", "what s up", "whats up",
+        "i m good", "i m good thanks", "im good", "im good thanks",
+        "i m fine", "im fine", "doing well", "pretty good",
     },
     "thanks": {
         "ممنون", "خیلی ممنون", "مرسی", "سپاس", "سپاسگزارم",
-        "متشکرم", "دمت گرم", "دستت درد نکنه",
-        "thanks", "thank you", "many thanks",
+        "متشکرم", "دمت گرم", "دستت درد نکنه", "سلامت باشی",
+        "thanks", "thank you", "many thanks", "thanks a lot",
     },
     "farewell": {
         "خداحافظ", "خدانگهدار", "فعلا", "فعلاً", "بای",
