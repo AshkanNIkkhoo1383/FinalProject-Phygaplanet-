@@ -114,7 +114,7 @@ Rules:
             for marker in negative_markers:
                 normalized = cls._normalize_query_text(marker)
                 match = re.search(
-                    r"(?<!\\w)" + re.escape(normalized) + r"(?!\\w)",
+                    r"(?<!\w)" + re.escape(normalized) + r"(?!\w)",
                     value,
                 )
                 if match:
@@ -122,7 +122,7 @@ Rules:
             for marker in positive_markers:
                 normalized = cls._normalize_query_text(marker)
                 match = re.search(
-                    r"(?<!\\w)" + re.escape(normalized) + r"(?!\\w)",
+                    r"(?<!\w)" + re.escape(normalized) + r"(?!\w)",
                     value,
                 )
                 if match:
