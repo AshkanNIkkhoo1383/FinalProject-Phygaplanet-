@@ -6,6 +6,7 @@ app_name = "music_memory_admin"
 
 urlpatterns = [
     path("", views.dashboard, name="dashboard"),
+    path("draft-preview/", views.draft_preview, name="draft_preview"),
     path("songs/", views.songs, name="songs"),
     path("songs/new/", views.song_form, name="song_create"),
     path("songs/<int:pk>/edit/", views.song_form, name="song_edit"),
