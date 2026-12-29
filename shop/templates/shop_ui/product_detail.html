@@ -1,7 +1,9 @@
 {% extends 'shop_ui/base.html' %}
 {% block title %}{{ product.name }} | PhygaPlanet{% endblock %}
 {% block content %}
-<section class="container detail-page">
+<section class="container detail-page"
+  data-product-view-id="{{ product.id }}"
+  data-view-interaction-id="{{ view_interaction_id|default:'' }}">
   <div class="breadcrumbs"><a href="{% block detail_home_url %}{% url 'shop:home' %}{% endblock %}">خانه</a><span>›</span><a href="{% block detail_shop_url %}{% url 'shop:product_list' %}{% endblock %}">فروشگاه</a><span>›</span><span>{{ product.name }}</span></div>
   <div class="product-detail-layout">
     <div class="detail-gallery">
