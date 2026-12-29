@@ -25,8 +25,8 @@
 
   const MAX_MESSAGE_LENGTH = 2000;
   const MAX_PRODUCTS = 3;
-  // LLMConfiguration.timeout_seconds allows up to 300 seconds; leave a small response margin.
-  const REQUEST_TIMEOUT_MS = 310000;
+  // Scope classification and answer generation may each consume the 300-second server timeout.
+  const REQUEST_TIMEOUT_MS = 610000;
   let isSending = false;
   let isClearing = false;
   let activeController = null;
