@@ -21,7 +21,7 @@ from .services.checkout import (
     configured_order_creator,
     get_order_number,
 )
-from .services.interactions import record_product_interaction
+from .services.interactions import ensure_session_key, record_product_interaction
 from .services.recommendations import (
     get_content_recommendations,
     get_frequently_bought_together,
@@ -70,7 +70,12 @@ def shop_home(request):
     """Show a user's behavior-based recommendations, with a popular fallback."""
     base = published_products()
     user = request.user if request.user.is_authenticated else None
-    featured = get_personalized_recommendations(user, limit=4)
+    session_key = ensure_session_key(request)
+    featured = get_personalized_recommendations(
+        user,
+        session_key=session_key,
+        limit=4,
+    )
     has_profile = bool(featured and getattr(featured[0], "recommendation_mode", "") == "personalized")
     newest = list(base.order_by("-created_at")[:4])
 
@@ -79,7 +84,7 @@ def shop_home(request):
     for position, item in enumerate(featured, start=1):
         record_product_interaction(
             request, item, event_type="impression", source="recommendation",
-            metadata={"placement": "home_featured", "position": position, "algorithm": "hybrid_v1"},
+            metadata={"placement": "home_featured", "position": position, "algorithm": "hybrid_mmr_v2"},
         )
 
     return render(request, "shop_ui/home.html", {
