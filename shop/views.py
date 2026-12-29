@@ -139,7 +139,20 @@ def product_list(request):
     elif sort == "name":
         queryset = queryset.order_by("name")
     else:
-        queryset = queryset.order_by("-popularity_score", "-purchase_count", "-created_at")
+        # Keep the catalogue's "recommended" sort aligned with the shop's
+        # implicit-feedback weights: purchases > cart adds > wishlists > views.
+        queryset = queryset.annotate(
+            recommendation_activity=(
+                F("purchase_count") * 10
+                + F("cart_add_count") * 8
+                + F("wishlist_count") * 7
+                + F("view_count") * 2
+            )
+        ).order_by(
+            "-popularity_score",
+            "-recommendation_activity",
+            "-created_at",
+        )
 
     paginator = Paginator(queryset, PAGE_SIZE)
     page_obj = paginator.get_page(request.GET.get("page"))
