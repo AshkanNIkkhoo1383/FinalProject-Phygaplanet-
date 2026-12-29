@@ -94,21 +94,49 @@ Rules:
 
     @classmethod
     def _color_term_is_negated(cls, text, start, term_length):
-        prefix = cls._normalize_query_text(text[max(0, start - 36):start])
-        suffix = cls._normalize_query_text(text[start + term_length:start + term_length + 28])
-        prefix = f" {prefix} "
-        suffix = f" {suffix} "
-        negations = (
-            "نه", "بدون", "نمیخوام", "نمی خوام", "نمیخواهم",
-            "نمی خواهم", "نمیخام", "نمی پسندم", "نمیپسندم",
-            "غیر از", "نمیخواستم", "don't want", "do not want",
-            "not", "except",
+        prefix = cls._normalize_query_text(text[max(0, start - 48):start])
+        suffix = cls._normalize_query_text(text[start + term_length:start + term_length + 36])
+        negative_markers = (
+            "نمیخوام", "نمی خوام", "نمیخواهم", "نمی خواهم",
+            "نمیخام", "نمی پسندم", "نمیپسندم", "بدون",
+            "نه", "غیر از", "نمیخواستم", "don't want",
+            "do not want", "not", "except",
         )
-        return any(
-            f" {cls._normalize_query_text(term)} " in prefix
-            or f" {cls._normalize_query_text(term)} " in suffix
-            for term in negations
+        positive_markers = (
+            "میخوام", "می خوام", "میخواهم", "می خواهم",
+            "میخام", "می پسندم", "میپسندم", "دوست دارم",
+            "بده", "میخوامش", "می خوامش", "want",
+            "looking for", "please",
         )
+
+        def first_action(value):
+            actions = []
+            for marker in negative_markers:
+                normalized = cls._normalize_query_text(marker)
+                match = re.search(
+                    r"(?<!\\w)" + re.escape(normalized) + r"(?!\\w)",
+                    value,
+                )
+                if match:
+                    actions.append((match.start(), True))
+            for marker in positive_markers:
+                normalized = cls._normalize_query_text(marker)
+                match = re.search(
+                    r"(?<!\\w)" + re.escape(normalized) + r"(?!\\w)",
+                    value,
+                )
+                if match:
+                    actions.append((match.start(), False))
+            return min(actions, key=lambda item: item[0])[1] if actions else None
+
+        # The first explicit desire after a color mention belongs to that color.
+        # This lets "blue don't want, white I want" negate only blue.
+        suffix_action = first_action(suffix)
+        if suffix_action is not None:
+            return suffix_action
+        # A leading "not blue" / "I don't want blue" also negates the mention.
+        prefix_action = first_action(prefix)
+        return bool(prefix_action)
 
     @classmethod
     def _identify_color(cls, value, *, honor_negation=True):
