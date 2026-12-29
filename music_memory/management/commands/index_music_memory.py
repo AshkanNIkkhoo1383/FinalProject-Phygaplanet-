@@ -17,16 +17,46 @@ class Command(BaseCommand):
         if not all_songs and not knowledge:
             all_songs = True
             knowledge = True
+
+        errors = []
         try:
             if all_songs:
-                result = MusicMemoryManager.index_all_published_songs(force=options["force"])
-                self.stdout.write(self.style.SUCCESS(
-                    f"Songs indexed: {result['indexed']} | unchanged: {result['skipped']}"
-                ))
+                result = MusicMemoryManager.index_all_published_songs(
+                    force=options["force"]
+                )
+                self.stdout.write(
+                    "Songs indexed: "
+                    f"{result['indexed']} | unchanged: {result['skipped']} | "
+                    f"failed: {result['failed']} | total: {result['total']}"
+                )
+                errors.extend(result.get("errors", []))
+
             if knowledge:
-                results = MusicMemoryManager.index_published_knowledge(force=options["force"])
-                self.stdout.write(self.style.SUCCESS(
-                    f"Knowledge documents indexed: {len(results)} | chunks: {sum(item['chunks'] for item in results)}"
-                ))
+                results = MusicMemoryManager.index_published_knowledge(
+                    force=options["force"]
+                )
+                failed_documents = [
+                    item for item in results if item.get("failed")
+                ]
+                chunk_count = sum(item.get("chunks", 0) for item in results)
+                self.stdout.write(
+                    f"Knowledge documents processed: {len(results)} | "
+                    f"chunks: {chunk_count} | failed documents: {len(failed_documents)}"
+                )
+                errors.extend(
+                    f"Knowledge document {item['document_id']}: {item['error']}"
+                    for item in failed_documents
+                )
         except Exception as exc:
             raise CommandError(f"Music memory indexing failed: {exc}") from exc
+
+        if errors:
+            self.stderr.write(self.style.ERROR("Indexing completed with errors:"))
+            for error in errors[:10]:
+                self.stderr.write(f"- {error}")
+            raise CommandError(
+                "Some music memories could not be indexed. Successful records were kept; "
+                "fix the reported issue and run the command again."
+            )
+
+        self.stdout.write(self.style.SUCCESS("Music memory indexing completed successfully."))
