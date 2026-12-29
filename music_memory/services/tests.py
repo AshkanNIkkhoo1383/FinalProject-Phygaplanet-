@@ -226,6 +226,22 @@ class MusicSongIndexBatchFailureTests(MusicMemoryDatabaseTestMixin, TestCase):
 
 
 class MusicRetrieverFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_published_knowledge_without_chunks_is_lexically_searchable(self):
+        document = MusicKnowledgeDocument.objects.create(
+            title="Ambient electronic music guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Ambient electronic music uses atmosphere and texture.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+
+        results = MusicRetriever.search_knowledge(
+            [], top_k=5, query_text="ambient electronic music"
+        )
+
+        self.assertTrue(results)
+        self.assertEqual(results[0][1].document.pk, document.pk)
+        self.assertIn("Ambient electronic music", results[0][1].content)
+
     def test_song_lexical_search_works_when_embedding_model_is_different(self):
         song = self.create_song("Pink Floyd - The Wall")
         MusicSongMemory.objects.create(
