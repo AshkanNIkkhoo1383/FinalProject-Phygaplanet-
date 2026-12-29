@@ -26,7 +26,7 @@ class MusicScopeGuard:
         normalized_term = _normalize(term)
         if not normalized_term:
             return False
-        pattern = r"(?<!\\w)" + re.escape(normalized_term) + r"(?!\\w)"
+        pattern = r"(?<!\w)" + re.escape(normalized_term) + r"(?!\w)"
         return re.search(pattern, text) is not None
 
     @classmethod
