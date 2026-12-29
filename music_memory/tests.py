@@ -104,6 +104,10 @@ class MusicConversationAPITests(TestCase):
             MusicConversation.objects.filter(pk=self.conversation.pk).exists()
         )
         self.assertFalse(MusicMessage.objects.filter(pk=message.pk).exists())
+        fresh_conversation = MusicConversation.objects.order_by("-last_message_at", "-pk").first()
+        self.assertIsNotNone(fresh_conversation)
+        self.assertNotEqual(fresh_conversation.pk, self.conversation.pk)
+        self.assertFalse(fresh_conversation.messages.exists())
 
     def test_guest_cannot_delete_another_session_conversation(self):
         other_client = self.client_class()

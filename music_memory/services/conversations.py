@@ -47,6 +47,20 @@ class ConversationService:
         )
 
     @classmethod
+    def create_new(cls, *, user=None, session_key=""):
+        """Create a fresh empty conversation for the requesting owner."""
+        authenticated = bool(getattr(user, "is_authenticated", False))
+        if not authenticated and (not session_key or not isinstance(session_key, str)):
+            raise ConversationAccessError(
+                "An active Django session is required for anonymous conversations."
+            )
+        return MusicConversation.objects.create(
+            user=user if authenticated else None,
+            session_key="" if authenticated else session_key,
+            title="گفت‌وگو با DJ Austin",
+        )
+
+    @classmethod
     def delete_owned(cls, *, user=None, session_key="", public_id=None):
         """Delete one conversation only when it belongs to the requesting owner.
 

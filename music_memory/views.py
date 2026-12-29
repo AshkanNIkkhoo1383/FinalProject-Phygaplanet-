@@ -157,10 +157,11 @@ def conversation_messages(request, public_id):
 @csrf_protect
 def delete_conversation(request, public_id):
     """Delete the current user's/session's conversation and its messages."""
+    session_key = _get_session_key(request)
     try:
         ConversationService.delete_owned(
             user=request.user,
-            session_key=_get_session_key(request),
+            session_key=session_key,
             public_id=public_id,
         )
     except ConversationAccessError:
@@ -169,4 +170,9 @@ def delete_conversation(request, public_id):
             status=404,
         )
 
+    # Start a visibly empty chat even when older active conversations exist.
+    ConversationService.create_new(
+        user=request.user,
+        session_key=session_key,
+    )
     return redirect("music_memory:chat")
