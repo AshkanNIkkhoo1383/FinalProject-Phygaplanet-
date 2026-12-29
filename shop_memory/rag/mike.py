@@ -109,7 +109,7 @@ Rules:
             "looking for", "please",
         )
 
-        def first_action(value):
+        def first_action(value, *, closest=False):
             actions = []
             for marker in negative_markers:
                 normalized = cls._normalize_query_text(marker)
@@ -127,7 +127,10 @@ Rules:
                 )
                 if match:
                     actions.append((match.start(), False))
-            return min(actions, key=lambda item: item[0])[1] if actions else None
+            if not actions:
+                return None
+            selector = max if closest else min
+            return selector(actions, key=lambda item: item[0])[1]
 
         # The first explicit desire after a color mention belongs to that color.
         # This lets "blue don't want, white I want" negate only blue.
@@ -135,7 +138,7 @@ Rules:
         if suffix_action is not None:
             return suffix_action
         # A leading "not blue" / "I don't want blue" also negates the mention.
-        prefix_action = first_action(prefix)
+        prefix_action = first_action(prefix, closest=True)
         return bool(prefix_action)
 
     @classmethod
