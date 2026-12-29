@@ -73,6 +73,11 @@ class MusicServiceUtilityTests(SimpleTestCase):
         self.assertEqual(parsed["mood"], "energetic")
         self.assertEqual(parsed["activity"], "workout")
 
+    def test_common_happy_mood_and_walking_activity(self):
+        parsed = MoodContextParser.parse("یه موسیقی شاد برای پیاده‌روی می‌خوام")
+        self.assertEqual(parsed["mood"], "energetic")
+        self.assertEqual(parsed["activity"], "workout")
+
     def test_mood_parser_does_not_assign_negated_mood(self):
         parsed = MoodContextParser.parse("موسیقی غمگین نمی‌خوام")
         self.assertIsNone(parsed["mood"])
@@ -521,3 +526,41 @@ class DJAustinHandoffIntegrationTests(TestCase):
         self.assertEqual(handoff.status, MusicHumanHandoffRequest.Status.PENDING)
         self.assertEqual(handoff.session_key, "copyright-handoff-session")
         llm_chat.assert_not_called()
+
+
+class DJAustinSmalltalkRegressionTests(SimpleTestCase):
+    def test_greeting_and_wellbeing_are_answered_before_scope_guard(self):
+        with (
+            patch("music_memory.services.dj_austin.MusicScopeGuard.classify") as classify,
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat") as llm_chat,
+            patch("music_memory.services.dj_austin.EmbeddingService.encode_query") as embed,
+        ):
+            result = DJAustinRAG.answer(
+                query="سلام آستین، خوبی؟",
+                user=None,
+                history=[],
+                session_key="greeting-session",
+            )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertIn("سلام", result["answer"])
+        classify.assert_not_called()
+        llm_chat.assert_not_called()
+        embed.assert_not_called()
+
+    def test_greeting_prefix_does_not_hide_a_music_request(self):
+        self.assertIsNone(
+            __import__("shared.conversation_intents", fromlist=["classify_smalltalk"])
+            .classify_smalltalk("سلام، یه آهنگ آروم معرفی کن")
+        )
+        self.assertEqual(
+            MusicScopeGuard.classify("سلام، یه آهنگ آروم معرفی کن")["decision"],
+            "in_scope",
+        )
+
+    def test_everyday_music_request_phrase_is_in_scope(self):
+        self.assertEqual(
+            MusicScopeGuard.classify("چی گوش کنم؟")["decision"],
+            "in_scope",
+        )
+
