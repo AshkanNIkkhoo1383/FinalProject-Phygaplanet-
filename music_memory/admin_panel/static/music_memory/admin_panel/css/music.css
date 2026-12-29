@@ -66,3 +66,13 @@ a.stat-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(23,19,3
   .table-actions .row-actions{min-width:145px}
   .music-admin-mini{margin-top:12px}
 }
+
+
+/* Staff-only draft catalogue preview */
+.draft-preview-panel{margin:18px 0}
+.draft-preview-results{display:grid;gap:12px;margin-top:16px}
+.draft-preview-result{border:1px solid #e8dfef;border-radius:14px;padding:15px;background:#fff}
+.draft-preview-result-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.draft-preview-result-heading strong{font-size:15px;color:#271d32}
+.draft-preview-result p{font-size:12px;line-height:1.9;color:#62586c;margin:10px 0}
+.draft-preview-result .catalog-summary{margin:10px 0}
