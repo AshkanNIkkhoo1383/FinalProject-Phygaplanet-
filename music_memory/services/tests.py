@@ -147,6 +147,38 @@ class MusicKnowledgeManagerFailureTests(TestCase):
         self.assertEqual(index_document.call_count, 2)
 
 
+class MusicKnowledgeDocumentFreshnessTests(TestCase):
+    def test_editing_published_document_disables_stale_chunks(self):
+        document = MusicKnowledgeDocument.objects.create(
+            title="Old ambient guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Old text about ambient music.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+        old_chunk = MusicKnowledgeChunk.objects.create(
+            document=document,
+            chunk_index=0,
+            content="Old text about ambient music.",
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=EmbeddingService.model_name(),
+            is_embedded=True,
+        )
+
+        document.title = "Updated electronic guide"
+        document.content = "New text about electronic soundscapes."
+        document.save(update_fields=["title", "content", "updated_at"])
+
+        old_chunk.refresh_from_db()
+        self.assertFalse(old_chunk.is_embedded)
+
+        results = MusicRetriever.search_knowledge(
+            [], top_k=5, query_text="electronic soundscapes"
+        )
+        self.assertTrue(results)
+        self.assertEqual(results[0][1].document.pk, document.pk)
+        self.assertIn("electronic soundscapes", results[0][1].content.lower())
+
+
 class MusicKnowledgeReindexFallbackTests(TestCase):
     def test_unchanged_chunks_remain_available_for_lexical_search_if_reembedding_fails(self):
         document = MusicKnowledgeDocument.objects.create(
