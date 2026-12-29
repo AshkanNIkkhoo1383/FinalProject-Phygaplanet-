@@ -236,6 +236,34 @@ class ShopMemoryManager:
             cls._invalidate_product_cache(product.pk, old_hash)
         return memory
 
+    @classmethod
+    @transaction.atomic
+    def sync_products(cls, product_ids):
+        """Synchronize multiple products in one outer transaction.
+
+        Individual failures are isolated by sync_product's nested atomic
+        block, allowing the rest of the imported products to be synchronized.
+        """
+        synced = 0
+        errors = []
+        unique_ids = list(dict.fromkeys(product_ids or []))
+
+        for product_id in unique_ids:
+            try:
+                cls.sync_product(product_id=product_id)
+                synced += 1
+            except Exception as exc:
+                errors.append({
+                    "product_id": product_id,
+                    "error": f"{type(exc).__name__}: {exc}"[:300],
+                })
+
+        return {
+            "synced": synced,
+            "failed": len(errors),
+            "errors": errors,
+        }
+
     # ------------------------------------------------------------------
     # 3. Add knowledge document
     # ------------------------------------------------------------------
