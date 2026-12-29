@@ -138,7 +138,7 @@ Rules:
         if smalltalk_intent:
             return {
                 "status": "ok",
-                "answer": smalltalk_reply(smalltalk_intent, "dj_austin"),
+                "answer": smalltalk_reply(smalltalk_intent, "dj_austin", query),
                 "song_ids": [],
                 "recommendations": [],
                 "retrieved_song_count": 0,
