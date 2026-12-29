@@ -18,6 +18,13 @@ class MusicMemoryManager:
         return MusicIndexingService.index_published_songs(force=force, batch_size=batch_size)
 
     @staticmethod
+    def index_draft_songs_for_preview(force=False, batch_size=None):
+        """Create embeddings for draft songs used only by the staff preview."""
+        return MusicIndexingService.index_draft_songs_for_preview(
+            force=force, batch_size=batch_size
+        )
+
+    @staticmethod
     def index_published_knowledge(force=False):
         results = []
         documents = MusicKnowledgeDocument.objects.filter(
