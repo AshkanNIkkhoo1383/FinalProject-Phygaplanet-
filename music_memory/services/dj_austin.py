@@ -1,6 +1,7 @@
 import json
 
 from django.conf import settings
+from shared.conversation_intents import classify_smalltalk, smalltalk_reply
 
 from music.models_extra import UserMusicProfile
 from ..models import MusicHumanHandoffRequest
@@ -131,6 +132,18 @@ Rules:
                 "answer": f"لطفاً درخواستت را کوتاه‌تر کن؛ حداکثر {max_query_chars} نویسه مجاز است.",
                 "song_ids": [],
                 "recommendations": [],
+            }
+
+        smalltalk_intent = classify_smalltalk(query)
+        if smalltalk_intent:
+            return {
+                "status": "ok",
+                "answer": smalltalk_reply(smalltalk_intent, "dj_austin"),
+                "song_ids": [],
+                "recommendations": [],
+                "retrieved_song_count": 0,
+                "retrieved_knowledge_count": 0,
+                "retrieval_mode": "conversation",
             }
 
         scope = MusicScopeGuard.classify(query)
