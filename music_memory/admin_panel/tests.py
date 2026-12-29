@@ -372,6 +372,29 @@ class MusicMemoryAdminPanelTests(TestCase):
         draft_memory.refresh_from_db()
         self.assertEqual(draft_memory.access_count, 0)
 
+    def test_memory_rebalancing_ignores_draft_preview_memories(self):
+        from music_memory.services.memory_manager import MusicMemoryManager
+
+        draft_song = Song.objects.create(
+            title="Draft Rebalance Isolation",
+            status=Song.Status.DRAFT,
+            language_code="en",
+        )
+        draft_memory = MusicSongMemory.objects.create(
+            song=draft_song,
+            index_status=MusicSongMemory.IndexStatus.READY,
+            embedding=[0.1, 0.2],
+            embedding_model="test-model",
+            access_count=100,
+        )
+
+        result = MusicMemoryManager.rebalance_song_memory_levels()
+
+        self.assertEqual(result["updated"], 1)
+        draft_memory.refresh_from_db()
+        self.assertEqual(draft_memory.memory_level, MusicSongMemory.MemoryLevel.NORMAL)
+        self.assertEqual(draft_memory.importance_score, 50)
+
     def test_staff_draft_preview_page_searches_only_draft_catalog(self):
         draft_song = Song.objects.create(
             title="Velvet Preview Only",
@@ -385,9 +408,11 @@ class MusicMemoryAdminPanelTests(TestCase):
             summary="Preview-only song summary.",
             index_status=MusicSongMemory.IndexStatus.FAILED,
         )
+        from music_memory.services.exceptions import EmbeddingServiceError
+
         with patch(
             "music_memory.admin_panel.views.EmbeddingService.encode_query",
-            return_value=None,
+            side_effect=EmbeddingServiceError("embedding unavailable in this test"),
         ):
             response = self.client.get(
                 reverse("music_memory_admin:draft_preview"),
@@ -396,7 +421,7 @@ class MusicMemoryAdminPanelTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, draft_song.title)
-        self.assertEqual(response.context["retrieval_mode"], "semantic + lexical")
+        self.assertEqual(response.context["retrieval_mode"], "lexical fallback")
 
     def test_draft_index_action_is_staff_only_and_redirects_to_preview(self):
         with patch(
