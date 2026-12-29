@@ -73,6 +73,24 @@ class AccountFlowTests(TestCase):
         self.assertEqual(user.email, "new.address@example.com")
         self.assertEqual(user.profile.display_name, "Test Listener")
 
+    def test_profile_renders_personalized_dashboard_sections(self):
+        user = User.objects.create_user(
+            username="profile-user",
+            email="profile-user@example.com",
+            password="PhygaPlanet-Test-2026!",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("accounts:profile"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/profile.html")
+        self.assertContains(response, "ردپای سلیقه‌ات")
+        self.assertContains(response, "آخرین سفارش")
+        self.assertContains(response, "اطلاعات حساب و نام نمایشی")
+        self.assertIn("recommendation_cards", response.context)
+        self.assertEqual(response.context["orders_count"], 0)
+
     def test_logout_is_post_only(self):
         user = User.objects.create_user(
             username="listener", email="listener@example.com",
