@@ -120,3 +120,26 @@ class ShopColorFilterDatabaseTests(TestCase):
         )
 
         self.assertIn(blue_product.pk, [memory.product_id for memory in results])
+
+
+    def test_generic_green_filter_matches_lime_green_specification(self):
+        lime_product, _ = self.create_memory(name="ماگ سبز لیمویی", color="سبز لیمویی")
+
+        results = ShopRetriever._lexical_products(
+            "ماگ",
+            {"product_type": "mug", "color": "green"},
+            top_k=10,
+        )
+
+        self.assertIn(lime_product.pk, [memory.product_id for memory in results])
+
+    def test_dark_blue_filter_matches_persian_dark_blue_specification(self):
+        dark_blue_product, _ = self.create_memory(name="ماگ آبی تیره", color="آبی تیره")
+
+        results = ShopRetriever._lexical_products(
+            "ماگ",
+            {"product_type": "mug", "color": "dark_blue"},
+            top_k=10,
+        )
+
+        self.assertIn(dark_blue_product.pk, [memory.product_id for memory in results])
