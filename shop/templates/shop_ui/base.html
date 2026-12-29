@@ -10,10 +10,11 @@
   <link rel="stylesheet" href="{% static 'shop_ui/css/shop.css' %}">
   <link rel="stylesheet" href="{% static 'shop_ui/css/shop_backend.css' %}">
   <link rel="stylesheet" href="{% static 'shop_ui/css/neon-theme.css' %}">
+  <link rel="stylesheet" href="{% static 'shop_ui/css/catalog-experience.css' %}">
   {% block extra_css %}{% endblock %}
   {% block extra_head %}{% endblock %}
 </head>
-<body class="shop-site"
+<body id="top" class="shop-site"
   data-cart-track-url="{% url 'shop:track_cart' %}"
   data-view-track-url="{% url 'shop:track_view_dwell' %}">
   <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
@@ -31,16 +32,20 @@
       </a>
 
       <nav class="main-nav" aria-label="منوی اصلی">
-        <a class="nav-link" href="{% block music_url %}#{% endblock %}">موسیقی <span>♫</span></a>
-        <a class="nav-link is-active" href="{% block shop_url %}{% url 'shop:product_list' %}{% endblock %}">فروشگاه</a>
-        <a class="nav-link" href="{% block ai_url %}#{% endblock %}">دستیار هوشمند <span>✦</span></a>
-        <a class="nav-link" href="{% block profile_url %}#{% endblock %}">پروفایل</a>
+        <a class="nav-link" href="{% url 'music:home' %}">موسیقی <span>♫</span></a>
+        <a class="nav-link" href="{% url 'shop:home' %}">فروشگاه</a>
+        <a class="nav-link" href="{% url 'mike_chat:page' %}">دستیار هوشمند <span>✦</span></a>
+        <a class="nav-link" href="{% if user.is_authenticated %}{% url 'accounts:profile' %}{% else %}{% url 'accounts:login' %}{% endif %}">پروفایل</a>
         <a class="nav-link" href="{% url 'orders:my_orders' %}">سفارش‌ها</a>
       </nav>
 
       <div class="header-actions">
-        <a class="icon-button search-shortcut" href="{% block search_url %}{% url 'shop:product_list' %}{% endblock %}" aria-label="جستجو">⌕</a>
-        <a class="cart-link" href="{% block cart_url %}{% url 'shop:cart' %}{% endblock %}" aria-label="سبد خرید">
+        <form class="header-search-form desktop-search" action="{% url 'shop:product_list' %}" method="get" role="search">
+          <label class="sr-only" for="header-shop-search">جستجو در کالاهای فروشگاه</label>
+          <input id="header-shop-search" type="search" name="q" placeholder="جستجوی کالا..." autocomplete="off">
+          <button type="submit" aria-label="جستجو">⌕</button>
+        </form>
+        <a class="cart-link" href="{% url 'shop:cart' %}" aria-label="سبد خرید">
           <span class="cart-icon" aria-hidden="true">🛒</span>
           <span class="cart-label">سبد خرید</span>
           <span class="cart-count" data-cart-count>0</span>
@@ -49,10 +54,15 @@
       </div>
     </div>
     <div class="mobile-nav" data-mobile-nav hidden>
-      <a href="{% block mobile_shop_url %}{% url 'shop:product_list' %}{% endblock %}">فروشگاه</a>
-      <a href="{% block mobile_music_url %}#{% endblock %}">موسیقی</a>
-      <a href="{% block mobile_ai_url %}#{% endblock %}">دستیار هوشمند</a>
-      <a href="{% block mobile_profile_url %}#{% endblock %}">پروفایل</a>
+      <form class="header-search-form mobile-search-form" action="{% url 'shop:product_list' %}" method="get" role="search">
+        <label class="sr-only" for="mobile-shop-search">جستجو در کالاهای فروشگاه</label>
+        <input id="mobile-shop-search" type="search" name="q" placeholder="نام کالا، هنرمند یا آلبوم..." autocomplete="off">
+        <button type="submit" aria-label="جستجو">⌕</button>
+      </form>
+      <a href="{% url 'shop:home' %}">فروشگاه</a>
+      <a href="{% url 'music:home' %}">موسیقی</a>
+      <a href="{% url 'mike_chat:page' %}">دستیار هوشمند</a>
+      <a href="{% if user.is_authenticated %}{% url 'accounts:profile' %}{% else %}{% url 'accounts:login' %}{% endif %}">پروفایل</a>
       <a href="{% url 'orders:my_orders' %}">سفارش‌ها</a>
     </div>
   </header>
@@ -65,7 +75,7 @@
   <footer class="site-footer">
     <div class="container footer-main">
       <div class="footer-brand-block">
-        <a class="brand brand-footer" href="#top"><span class="brand-crown" aria-hidden="true">♛</span><span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span></a>
+        <a class="brand brand-footer" href="{% url 'shop:home' %}"><span class="brand-crown" aria-hidden="true">♛</span><span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span></a>
         <p>یک سیاره برای موسیقی، یادگاری‌ها و تجربه‌ای شخصی‌تر.</p>
       </div>
       <div class="footer-column"><strong>فروشگاه</strong><a href="{% block footer_all_products_url %}{% url 'shop:product_list' %}{% endblock %}">همه کالاها</a><a href="{% block footer_albums_url %}{% url 'shop:product_list' %}?type=album{% endblock %}">آلبوم فیزیکی</a><a href="{% block footer_posters_url %}{% url 'shop:product_list' %}?type=poster{% endblock %}">پوستر و ماگ</a></div>
