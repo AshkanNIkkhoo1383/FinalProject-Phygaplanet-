@@ -24,8 +24,23 @@ class MusicMemoryManager:
             status=MusicKnowledgeDocument.Status.PUBLISHED
         ).order_by("pk")
         for document in documents.iterator(chunk_size=100):
-            chunks = MusicIndexingService.index_knowledge_document(document, force=force)
-            results.append({"document_id": document.pk, "chunks": len(chunks)})
+            try:
+                chunks = MusicIndexingService.index_knowledge_document(
+                    document, force=force
+                )
+                results.append({
+                    "document_id": document.pk,
+                    "chunks": len(chunks),
+                    "failed": False,
+                    "error": "",
+                })
+            except Exception as exc:
+                results.append({
+                    "document_id": document.pk,
+                    "chunks": 0,
+                    "failed": True,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
         return results
 
     @staticmethod
