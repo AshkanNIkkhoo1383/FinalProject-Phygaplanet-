@@ -103,9 +103,15 @@ def _lexical_score(query, fields):
     normalized_fields = [_normalize_lexical(value) for value in fields if value]
     if not normalized_fields:
         return 0.0
-    full_phrase = any(query_norm in value for value in normalized_fields)
-    matched = sum(1 for token in set(tokens) if any(token in value for value in normalized_fields))
-    return (2.0 if full_phrase else 0.0) + matched / max(len(set(tokens)), 1)
+    field_tokens = [set(value.split()) for value in normalized_fields]
+    phrase_pattern = r"(?<!\\w)" + re.escape(query_norm) + r"(?!\\w)"
+    full_phrase = any(re.search(phrase_pattern, value) for value in normalized_fields)
+    unique_tokens = set(tokens)
+    matched = sum(
+        1 for token in unique_tokens
+        if any(token in available for available in field_tokens)
+    )
+    return (2.0 if full_phrase else 0.0) + matched / max(len(unique_tokens), 1)
 
 
 def reciprocal_rank_fusion(result_lists, k=60):
