@@ -47,3 +47,11 @@
   .clear-search-link { margin-right:50px; }
 }
 @media (max-width:460px) { .search-results-banner { gap:8px; padding:10px; } .search-results-icon { width:32px; height:32px; flex-basis:32px; } .clear-search-link { margin-right:40px; } }
+
+/* Additional product aisles on the shop landing page */
+.category-apparel { background:#F9EAF2; }
+.category-accessories { background:#E8F4F2; }
+.category-collectible { background:#F1EAF8; }
+@media (min-width:781px) {
+  .category-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+}
