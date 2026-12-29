@@ -183,6 +183,35 @@ class MusicIndexingService:
         totals["total"] = totals["indexed"] + totals["skipped"] + totals["failed"]
         return totals
 
+    @classmethod
+    def index_draft_songs_for_preview(cls, force=False, batch_size=None):
+        """Index draft songs for the staff-only preview catalog."""
+        try:
+            batch_size = int(
+                batch_size or getattr(settings, "MUSIC_MEMORY_INDEX_BATCH_SIZE", 32)
+            )
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Music memory batch size must be an integer.") from exc
+        batch_size = max(1, min(batch_size, 128))
+        queryset = Song.objects.filter(status=Song.Status.DRAFT).select_related(
+            "album"
+        ).prefetch_related("artists", "genres").order_by("pk")
+        totals = {
+            "indexed": 0,
+            "skipped": 0,
+            "failed": 0,
+            "errors": [],
+            "failed_song_ids": [],
+        }
+        for batch in cls._song_batch(queryset, batch_size):
+            result = cls._index_song_batch(batch, force=force)
+            for key in ("indexed", "skipped", "failed"):
+                totals[key] += result[key]
+            totals["errors"].extend(result.get("errors", []))
+            totals["failed_song_ids"].extend(result.get("failed_song_ids", []))
+        totals["total"] = totals["indexed"] + totals["skipped"] + totals["failed"]
+        return totals
+
     @staticmethod
     def split_text(text, chunk_size=850, overlap=120):
         chunk_size = int(chunk_size)
