@@ -29,7 +29,7 @@
 
   <header class="site-header">
     <div class="container header-inner">
-      <a class="brand" href="{% url 'music:home' %}" aria-label="PhygaPlanet - خانه موسیقی">
+      <a class="brand" href="{% url 'site_home' %}" aria-label="PhygaPlanet - خانه اصلی">
         <span class="brand-crown" aria-hidden="true">♫</span>
         <span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span>
       </a>
@@ -104,7 +104,7 @@
   <footer class="site-footer music-footer">
     <div class="container footer-main">
       <div class="footer-brand-block">
-        <a class="brand brand-footer" href="{% url 'music:home' %}"><span class="brand-crown" aria-hidden="true">♫</span><span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span></a>
+        <a class="brand brand-footer" href="{% url 'site_home' %}"><span class="brand-crown" aria-hidden="true">♫</span><span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span></a>
         <p>سیاره‌ای برای شنیدن، کشف‌کردن و ساختن سلیقه موسیقی شخصی.</p>
       </div>
       <div class="footer-column"><strong>کشف موسیقی</strong><a href="{% url 'music:song_list' %}">همه آهنگ‌ها</a><a href="{% url 'music:artist_list' %}">هنرمندان</a><a href="{% url 'music:album_list' %}">آلبوم‌ها</a></div>
