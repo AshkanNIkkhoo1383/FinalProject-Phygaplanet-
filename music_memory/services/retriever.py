@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db.models import F, Q
 from django.utils import timezone
 
+from music.models import Song
 from ..models import MusicSongMemory, MusicKnowledgeChunk, MusicKnowledgeDocument
 from .embeddings import EmbeddingService
 
@@ -187,7 +188,10 @@ class MusicRetriever:
             )
 
     @classmethod
-    def search_songs(cls, query_vector, top_k=8, min_score=None, filters=None, query_text=None):
+    def _search_song_memories(
+        cls, query_vector, *, song_status, top_k=8, min_score=None,
+        filters=None, query_text=None, record_access=True,
+    ):
         top_k = cls._top_k(top_k)
         threshold = cls._threshold(
             min_score if min_score is not None else getattr(settings, "MUSIC_MEMORY_MIN_SIMILARITY", 0.20),
@@ -200,7 +204,7 @@ class MusicRetriever:
                 MusicSongMemory.IndexStatus.READY,
                 MusicSongMemory.IndexStatus.FAILED,
             ],
-            song__status="published",
+            song__status=song_status,
         ).select_related("song", "song__album").prefetch_related(
             "song__artists", "song__genres"
         )
@@ -257,8 +261,37 @@ class MusicRetriever:
             results.append((retrieval_score, memory))
             if len(results) >= top_k:
                 break
-        cls._bump_song_access([memory.pk for _, memory in results])
+        if record_access:
+            cls._bump_song_access([memory.pk for _, memory in results])
         return results
+
+    @classmethod
+    def search_songs(cls, query_vector, top_k=8, min_score=None, filters=None, query_text=None):
+        """Public retrieval: only published songs can enter DJ Austin context."""
+        return cls._search_song_memories(
+            query_vector,
+            song_status=Song.Status.PUBLISHED,
+            top_k=top_k,
+            min_score=min_score,
+            filters=filters,
+            query_text=query_text,
+            record_access=True,
+        )
+
+    @classmethod
+    def search_draft_songs_for_admin(
+        cls, query_vector, top_k=8, min_score=None, filters=None, query_text=None,
+    ):
+        """Staff preview only: search indexed drafts without affecting real access metrics."""
+        return cls._search_song_memories(
+            query_vector,
+            song_status=Song.Status.DRAFT,
+            top_k=top_k,
+            min_score=min_score,
+            filters=filters,
+            query_text=query_text,
+            record_access=False,
+        )
 
     @classmethod
     def search_knowledge(cls, query_vector, top_k=5, min_score=None, query_text=None):
