@@ -223,3 +223,116 @@
   border-color: rgba(255, 230, 109, .34);
   background: rgba(255, 230, 109, .09);
 }
+
+
+/* DJ Austin chat polish: isolate chat rows from the global flash-message style. */
+.memory-workspace .chat-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+.memory-workspace .delete-conversation-button {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border: 1px solid rgba(255, 91, 145, .38);
+  border-radius: 12px;
+  background: rgba(255, 63, 159, .075);
+  color: #ffb5d3;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.memory-workspace .delete-conversation-button > span:first-child {
+  font-size: 19px;
+  line-height: 1;
+}
+.memory-workspace .delete-conversation-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #ff78b4;
+  background: rgba(255, 63, 159, .15);
+  box-shadow: 0 0 18px rgba(255, 63, 159, .13);
+}
+.memory-workspace .delete-conversation-button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+.memory-workspace .delete-conversation-button:disabled {
+  opacity: .48;
+  cursor: wait;
+}
+.memory-workspace .conversation {
+  flex: 1 1 auto;
+  min-height: 340px;
+  max-height: 460px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 8px;
+  border: 1px solid rgba(192, 154, 255, .09);
+  border-radius: 16px;
+  background: rgba(5, 3, 14, .22);
+}
+.memory-workspace .conversation .message {
+  display: flex;
+  align-items: flex-start;
+  width: fit-content;
+  max-width: min(92%, 760px);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+.memory-workspace .conversation .message-bubble {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.memory-workspace .conversation .message-bubble p {
+  margin: 0;
+  color: #f3eafd;
+  font-size: 12px;
+  line-height: 1.95;
+  text-align: start;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+.memory-workspace .chat-status {
+  margin: 8px 4px 0;
+  color: #ffb5d3;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.memory-workspace .chat-status[hidden] { display: none; }
+.memory-workspace .composer textarea {
+  min-height: 46px;
+  max-height: 140px;
+  resize: none;
+  overflow-y: hidden;
+}
+@media (max-width: 620px) {
+  .memory-workspace .chat-heading-actions { gap: 6px; }
+  .memory-workspace .delete-conversation-button {
+    width: 42px;
+    min-height: 42px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .memory-workspace .delete-conversation-button .delete-label { display: none; }
+  .memory-workspace .conversation {
+    min-height: 310px;
+    max-height: 430px;
+    padding: 14px 5px;
+  }
+  .memory-workspace .conversation .message { max-width: 98%; }
+}

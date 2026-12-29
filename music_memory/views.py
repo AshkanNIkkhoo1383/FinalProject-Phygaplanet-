@@ -150,3 +150,26 @@ def conversation_messages(request, public_id):
             for item in messages
         ],
     })
+
+
+
+@require_POST
+@csrf_protect
+def delete_conversation(request, public_id):
+    """Delete the current user's/session's conversation and its messages."""
+    try:
+        ConversationService.delete_owned(
+            user=request.user,
+            session_key=_get_session_key(request),
+            public_id=public_id,
+        )
+    except ConversationAccessError:
+        return JsonResponse(
+            {"error": "گفت‌وگو پیدا نشد یا اجازه حذف آن را نداری."},
+            status=404,
+        )
+
+    return JsonResponse({
+        "status": "deleted",
+        "conversation_id": str(public_id),
+    })

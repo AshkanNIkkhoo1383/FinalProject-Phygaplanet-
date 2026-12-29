@@ -81,3 +81,39 @@ class MusicConversationAPITests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertIn("error", response.json())
+
+
+    def test_owner_can_delete_conversation_and_its_messages(self):
+        message = MusicMessage.objects.create(
+            conversation=self.conversation,
+            role=MusicMessage.Role.USER,
+            content="این گفت‌وگو باید پاک شود.",
+        )
+        response = self.client.post(
+            reverse(
+                "music_memory:delete_conversation",
+                kwargs={"public_id": self.conversation.public_id},
+            )
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "deleted")
+        self.assertFalse(
+            MusicConversation.objects.filter(pk=self.conversation.pk).exists()
+        )
+        self.assertFalse(MusicMessage.objects.filter(pk=message.pk).exists())
+
+    def test_guest_cannot_delete_another_session_conversation(self):
+        other_client = self.client_class()
+        other_client.get(reverse("music_memory:chat"))
+        response = other_client.post(
+            reverse(
+                "music_memory:delete_conversation",
+                kwargs={"public_id": self.conversation.public_id},
+            )
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertTrue(
+            MusicConversation.objects.filter(pk=self.conversation.pk).exists()
+        )

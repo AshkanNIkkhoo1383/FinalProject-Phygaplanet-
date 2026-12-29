@@ -21,6 +21,7 @@
 {% block content %}
 <div class="memory-workspace" id="dj-austin-app"
      data-chat-endpoint="{% url 'music_memory:chat_message' %}"
+     data-delete-endpoint="{% url 'music_memory:delete_conversation' public_id=conversation.public_id %}"
      data-conversation-id="{{ conversation.public_id }}">
   <section class="chat-panel" aria-label="گفت‌وگو با دی‌جی آستین">
     <div class="chat-heading">
@@ -29,17 +30,26 @@
         <h1>بزن بریم موسیقی کشف کنیم!</h1>
         <p>توصیف آهنگی که دنبالش هستی یا حال‌وهوای الانت رو برام بگو.</p>
       </div>
-      <span class="sound-symbol" aria-hidden="true">♫</span>
+      <div class="chat-heading-actions">
+        <button type="button" class="delete-conversation-button" id="delete-conversation-button"
+                aria-label="پاک کردن کل گفت‌وگوی فعلی" title="پاک کردن کل گفت‌وگوی فعلی">
+          <span aria-hidden="true">⌫</span>
+          <span class="delete-label">پاک کردن گفت‌وگو</span>
+        </button>
+        <span class="sound-symbol" aria-hidden="true">♫</span>
+      </div>
     </div>
 
     <div class="conversation" id="conversation" aria-live="polite">
-      <div class="message assistant-message welcome-message">
-        <div class="message-avatar">♫</div>
-        <div class="message-bubble">
-          <span class="message-author">DJ Austin</span>
-          <p>سلام! من آستینم. 🎧 می‌تونم از روی توضیحاتت آهنگ پیدا کنم یا با توجه به حال‌وهوا و موقعیتی که توش هستی چند پیشنهاد موسیقی بدم. چی گوش کنیم؟</p>
+      {% if not initial_messages %}
+        <div class="message assistant-message welcome-message">
+          <div class="message-avatar">♫</div>
+          <div class="message-bubble">
+            <span class="message-author">DJ Austin</span>
+            <p>سلام! من آستینم. 🎧 می‌تونم از روی توضیحاتت آهنگ پیدا کنم یا با توجه به حال‌وهوا و موقعیتی که توش هستی چند پیشنهاد موسیقی بدم. چی گوش کنیم؟</p>
+          </div>
         </div>
-      </div>
+      {% endif %}
       {% for item in initial_messages %}
         <div class="message {% if item.role == 'user' %}user-message{% else %}assistant-message{% endif %}">
           {% if item.role == 'assistant' %}<div class="message-avatar">♫</div>{% endif %}
@@ -50,6 +60,7 @@
         </div>
       {% endfor %}
     </div>
+    <p class="chat-status" id="chat-status" role="status" aria-live="polite" hidden></p>
 
     <div class="suggestion-row" aria-label="شروع سریع">
       <button type="button" class="suggestion-chip">یه آهنگ آروم برای شب می‌خوام</button>

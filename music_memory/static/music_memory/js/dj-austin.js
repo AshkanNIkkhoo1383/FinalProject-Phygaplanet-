@@ -5,8 +5,11 @@
   const form = document.getElementById("chat-form");
   const input = document.getElementById("chat-input");
   const sendButton = document.getElementById("send-button");
+  const deleteButton = document.getElementById("delete-conversation-button");
+  const statusNode = document.getElementById("chat-status");
   const conversation = document.getElementById("conversation");
   const endpoint = app.dataset.chatEndpoint;
+  const deleteEndpoint = app.dataset.deleteEndpoint;
   let conversationId = app.dataset.conversationId || "";
   let busy = false;
 
@@ -15,6 +18,18 @@
 
   function scrollToBottom() {
     conversation.scrollTop = conversation.scrollHeight;
+  }
+
+  function setStatus(message) {
+    statusNode.textContent = message || "";
+    statusNode.hidden = !message;
+  }
+
+  function fitInput() {
+    input.style.height = "auto";
+    const nextHeight = Math.min(input.scrollHeight, 140);
+    input.style.height = `${nextHeight}px`;
+    input.style.overflowY = input.scrollHeight > 140 ? "auto" : "hidden";
   }
 
   function addMessage(role, text) {
@@ -107,6 +122,7 @@
     sendButton.disabled = value;
     sendButton.classList.toggle("is-loading", value);
     input.disabled = value;
+    deleteButton.disabled = value;
   }
 
   async function sendMessage(message) {
@@ -114,6 +130,8 @@
     if (!cleaned || busy) return;
     addMessage("user", cleaned);
     input.value = "";
+    fitInput();
+    setStatus("");
     setBusy(true);
     const waiting = document.createElement("div");
     waiting.className = "typing-indicator";
@@ -148,6 +166,34 @@
     }
   }
 
+  async function deleteConversation() {
+    if (busy || !conversationId || !deleteEndpoint) return;
+    const confirmed = window.confirm(
+      "تمام پیام‌های این گفت‌وگو برای همیشه پاک می‌شوند. این کار قابل بازگشت نیست. ادامه می‌دهی؟"
+    );
+    if (!confirmed) return;
+
+    deleteButton.disabled = true;
+    setStatus("در حال پاک کردن گفت‌وگو...");
+    try {
+      const response = await fetch(deleteEndpoint, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": csrfToken,
+          "X-Requested-With": "XMLHttpRequest"
+        }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(data.error || "پاک کردن گفت‌وگو انجام نشد.");
+      }
+      window.location.reload();
+    } catch (error) {
+      setStatus(error.message || "در پاک کردن گفت‌وگو مشکلی پیش آمد. دوباره تلاش کن.");
+      deleteButton.disabled = false;
+    }
+  }
+
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     sendMessage(input.value);
@@ -157,10 +203,16 @@
     button.addEventListener("click", () => sendMessage(button.textContent));
   });
 
+  deleteButton.addEventListener("click", deleteConversation);
+  input.addEventListener("input", fitInput);
+
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
       form.requestSubmit();
     }
   });
+
+  fitInput();
+  window.requestAnimationFrame(scrollToBottom);
 })();

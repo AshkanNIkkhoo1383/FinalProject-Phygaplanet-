@@ -46,6 +46,23 @@ class ConversationService:
             title="گفت‌وگو با DJ Austin",
         )
 
+    @classmethod
+    def delete_owned(cls, *, user=None, session_key="", public_id=None):
+        """Delete one conversation only when it belongs to the requesting owner.
+
+        Related chat messages are removed by the model's CASCADE relation.
+        Handoff records are retained and their conversation link is set to NULL.
+        """
+        owner = cls._owner_filter(user, session_key)
+        deleted_count, _details = MusicConversation.objects.filter(
+            owner & Q(public_id=public_id)
+        ).delete()
+        if deleted_count == 0:
+            raise ConversationAccessError(
+                "Conversation not found or not owned by this user."
+            )
+        return deleted_count
+
     @staticmethod
     def history(conversation, limit=10):
         try:
