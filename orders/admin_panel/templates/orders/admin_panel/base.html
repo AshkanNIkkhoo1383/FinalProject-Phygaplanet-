@@ -1,0 +1,65 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090615">
+  <title>{% block title %}مدیریت سفارش‌ها{% endblock %} | PhygaPlanet</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'orders/css/orders-admin.css' %}">
+</head>
+<body class="orders-admin">
+<div class="oa-shell">
+  <aside class="oa-sidebar" id="orders-sidebar">
+    <a class="oa-brand" href="{% url 'orders_admin:dashboard' %}">
+      <span class="oa-brand-mark">PG</span>
+      <span><strong>PhygaPlanet</strong><small>ORDER CONTROL</small></span>
+    </a>
+    <div class="oa-sidebar-caption">مرکز مدیریت سفارش‌ها</div>
+    <nav class="oa-nav" aria-label="منوی مدیریت سفارش‌ها">
+      <a class="oa-nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'orders_admin:dashboard' %}"><span>▦</span> نمای کلی</a>
+      <a class="oa-nav-link {% if request.resolver_match.url_name == 'list' or request.resolver_match.url_name == 'detail' %}active{% endif %}" href="{% url 'orders_admin:list' %}"><span>▤</span> همه سفارش‌ها</a>
+      <a class="oa-nav-link" href="/admin/orders/order/"><span>⚙</span> مدیریت پیشرفته Django</a>
+      <a class="oa-nav-link" href="{% url 'shop_memory_admin:dashboard' %}"><span>♛</span> مدیریت Shop Memory</a>
+      <a class="oa-nav-link" href="{% url 'music_memory_admin:dashboard' %}"><span>♫</span> مدیریت Music Memory</a>
+      <a class="oa-nav-link" href="/admin/"><span>⌘</span> داشبورد اصلی ادمین</a>
+    </nav>
+    <div class="oa-sidebar-bottom">
+      <div class="oa-joey"><span class="oa-joey-avatar">J</span><span><strong>JOEY</strong><small>ORDER & PROFILE ASSISTANT</small></span><i></i></div>
+      <a class="oa-back-link" href="{% url 'shop:home' %}">بازگشت به فروشگاه ↗</a>
+    </div>
+  </aside>
+
+  <main class="oa-main">
+    <header class="oa-topbar">
+      <button class="oa-mobile-menu" type="button" data-oa-menu aria-controls="orders-sidebar" aria-expanded="false" aria-label="باز کردن منو">☰</button>
+      <div><span class="oa-eyebrow">PHYGAPLANET / ORDER CONTROL</span><h1>{% block page_heading %}مرکز کنترل سفارش‌ها{% endblock %}</h1></div>
+      <div class="oa-user"><span class="oa-avatar">{{ request.user.username|first|upper }}</span><span><strong>{{ request.user.get_full_name|default:request.user.username }}</strong><small>مدیر سیستم</small></span></div>
+    </header>
+
+    {% if messages %}
+      <div class="oa-messages" aria-live="polite">
+        {% for message in messages %}<div class="oa-message {{ message.tags }}">{{ message }}</div>{% endfor %}
+      </div>
+    {% endif %}
+
+    <section class="oa-content">{% block content %}{% endblock %}</section>
+    <footer class="oa-footer"><span>✦ PhygaPlanet</span><span>LESS BUT ENOUGH · ORDER MANAGEMENT</span><span>JOEY CONTROL CENTER</span></footer>
+  </main>
+</div>
+<script>
+  (function () {
+    var button = document.querySelector("[data-oa-menu]");
+    var sidebar = document.getElementById("orders-sidebar");
+    if (!button || !sidebar) return;
+    button.addEventListener("click", function () {
+      var opened = sidebar.classList.toggle("open");
+      button.setAttribute("aria-expanded", opened ? "true" : "false");
+    });
+  })();
+</script>
+</body>
+</html>
