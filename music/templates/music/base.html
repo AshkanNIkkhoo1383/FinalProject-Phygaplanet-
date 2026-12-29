@@ -2,52 +2,126 @@
 <!doctype html>
 <html lang="fa" dir="rtl">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="csrf-token" content="{{ csrf_token }}">
-    <title>{% block title %}موسیقی | PhygaPlanet{% endblock %}</title>
-    <link rel="stylesheet" href="{% static 'music/css/music.css' %}">
-    <link rel="stylesheet" href="{% static 'music/css/music-enhancements.css' %}">
-    {% block extra_head %}{% endblock %}
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090615">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}موسیقی | PhygaPlanet{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'shop_ui/css/shop.css' %}">
+  <link rel="stylesheet" href="{% static 'shop_ui/css/shop_backend.css' %}">
+  <link rel="stylesheet" href="{% static 'shop_ui/css/neon-theme.css' %}">
+  <link rel="stylesheet" href="{% static 'shop_ui/css/catalog-experience.css' %}">
+  <link rel="stylesheet" href="{% static 'music/css/music.css' %}">
+  <link rel="stylesheet" href="{% static 'music/css/music-enhancements.css' %}">
+  <link rel="stylesheet" href="{% static 'music/css/music-neon.css' %}">
+  {% block extra_css %}{% endblock %}
+  {% block extra_head %}{% endblock %}
 </head>
-<body class="music-site" data-agent="austin">
-<header class="site-header">
-    <a class="brand-mark" href="{% url 'music:home' %}"><span class="brand-crown" aria-hidden="true">♫</span><span>PhygaPlanet</span></a>
-    <nav class="main-nav" aria-label="ناوبری اصلی">
-        <a href="{% url 'music:home' %}" class="{% if request.resolver_match.url_name == 'home' %}active{% endif %}">خانه موسیقی</a>
-        <a href="{% url 'music:song_list' %}">آهنگ‌ها</a>
-        <a href="{% url 'music:artist_list' %}">هنرمندان</a>
-        <a href="{% url 'music:album_list' %}">آلبوم‌ها</a>
-        {% if user.is_authenticated %}<a href="{% url 'music:favorites' %}">علاقه‌مندی‌ها</a>{% endif %}
-    </nav>
-    <div class="header-actions">
-        <form class="header-search" action="{% url 'music:song_list' %}" method="get">
-            <input type="search" name="q" placeholder="جستجوی آهنگ یا هنرمند..." aria-label="جستجوی آهنگ یا هنرمند">
-            <button type="submit" aria-label="جستجو">⌕</button>
+<body id="top" class="shop-site music-site"
+  data-cart-track-url="{% url 'shop:track_cart' %}"
+  data-view-track-url="{% url 'shop:track_view_dwell' %}">
+  <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
+  <div class="announcement-bar">
+    <span class="announcement-dot" aria-hidden="true"></span>
+    <span>{% block announcement_text %}سیاره موسیقی تو؛ کشف آهنگ‌های تازه، با حال‌وهوای خودت.{% endblock %}</span>
+    <span class="announcement-spark" aria-hidden="true">♫</span>
+  </div>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="{% url 'music:home' %}" aria-label="PhygaPlanet - خانه موسیقی">
+        <span class="brand-crown" aria-hidden="true">♫</span>
+        <span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span>
+      </a>
+
+      <nav class="main-nav" aria-label="منوی اصلی">
+        <a class="nav-link is-active" href="{% url 'music:home' %}" aria-current="page">موسیقی <span>♫</span></a>
+        <a class="nav-link" href="{% url 'shop:home' %}">فروشگاه</a>
+        <a class="nav-link" href="{% url 'mike_chat:page' %}">دستیار هوشمند <span>✦</span></a>
+        <a class="nav-link" href="{% if user.is_authenticated %}{% url 'accounts:profile' %}{% else %}{% url 'accounts:login' %}{% endif %}">پروفایل</a>
+        <a class="nav-link" href="{% url 'orders:my_orders' %}">سفارش‌ها</a>
+      </nav>
+
+      <div class="header-actions">
+        <form class="header-search-form desktop-search" action="{% url 'music:song_list' %}" method="get" role="search">
+          <label class="sr-only" for="header-music-search">جستجو در موسیقی</label>
+          <input id="header-music-search" type="search" name="q" placeholder="جستجوی آهنگ یا هنرمند..." autocomplete="off">
+          <button type="submit" aria-label="جستجو">⌕</button>
         </form>
-        {% if user.is_authenticated %}
-            <a class="header-avatar" href="{% url 'music:taste_profile' %}" title="پروفایل موسیقی" aria-label="پروفایل موسیقی">☺</a>
-        {% else %}
-            <a class="header-login" href="{% url 'accounts:login' %}">ورود</a>
-        {% endif %}
+        <a class="cart-link" href="{% url 'shop:cart' %}" aria-label="سبد خرید">
+          <span class="cart-icon" aria-hidden="true">🛒</span>
+          <span class="cart-label">سبد خرید</span>
+          <span class="cart-count" data-cart-count>0</span>
+        </a>
+        <button class="mobile-menu-toggle" type="button" aria-label="باز کردن منو" aria-expanded="false" data-menu-toggle>☰</button>
+      </div>
     </div>
-</header>
-<main class="page-shell">
-    {% if messages %}<div class="messages" aria-live="polite">{% for message in messages %}<div class="message {{ message.tags }}">{{ message }}</div>{% endfor %}</div>{% endif %}
+    <div class="mobile-nav" data-mobile-nav hidden>
+      <form class="header-search-form mobile-search-form" action="{% url 'music:song_list' %}" method="get" role="search">
+        <label class="sr-only" for="mobile-music-search">جستجو در موسیقی</label>
+        <input id="mobile-music-search" type="search" name="q" placeholder="نام آهنگ، هنرمند یا آلبوم..." autocomplete="off">
+        <button type="submit" aria-label="جستجو">⌕</button>
+      </form>
+      <a href="{% url 'music:home' %}">خانه موسیقی</a>
+      <a href="{% url 'music:song_list' %}">آهنگ‌ها</a>
+      <a href="{% url 'music:artist_list' %}">هنرمندان</a>
+      <a href="{% url 'music:album_list' %}">آلبوم‌ها</a>
+      {% if user.is_authenticated %}<a href="{% url 'music:favorites' %}">علاقه‌مندی‌ها</a><a href="{% url 'music:history' %}">تاریخچه شنیدن</a><a href="{% url 'music:playlist_list' %}">پلی‌لیست‌های من</a>{% endif %}
+    </div>
+  </header>
+
+  {% block section_navigation %}
+  <nav class="music-subnav" aria-label="بخش‌های موسیقی">
+    <div class="container music-subnav-inner">
+      <a href="{% url 'music:home' %}" class="{% if request.resolver_match.url_name == 'home' %}is-active{% endif %}">کشف موسیقی</a>
+      <a href="{% url 'music:song_list' %}" class="{% if request.resolver_match.url_name == 'song_list' or request.resolver_match.url_name == 'genre_songs' or request.resolver_match.url_name == 'song_detail' %}is-active{% endif %}">کتابخانه آهنگ‌ها</a>
+      <a href="{% url 'music:artist_list' %}" class="{% if request.resolver_match.url_name == 'artist_list' or request.resolver_match.url_name == 'artist_detail' %}is-active{% endif %}">هنرمندان</a>
+      <a href="{% url 'music:album_list' %}" class="{% if request.resolver_match.url_name == 'album_list' or request.resolver_match.url_name == 'album_detail' %}is-active{% endif %}">آلبوم‌ها</a>
+      {% if user.is_authenticated %}
+        <a href="{% url 'music:favorites' %}" class="{% if request.resolver_match.url_name == 'favorites' %}is-active{% endif %}">علاقه‌مندی‌ها</a>
+        <a href="{% url 'music:history' %}" class="{% if request.resolver_match.url_name == 'history' %}is-active{% endif %}">تاریخچه</a>
+        <a href="{% url 'music:playlist_list' %}" class="{% if request.resolver_match.url_name == 'playlist_list' or request.resolver_match.url_name == 'playlist_detail' %}is-active{% endif %}">پلی‌لیست‌ها</a>
+        <a href="{% url 'music:taste_profile' %}" class="{% if request.resolver_match.url_name == 'taste_profile' %}is-active{% endif %}">سلیقه من</a>
+      {% endif %}
+      <a href="{% url 'music_memory:chat' %}" class="{% if request.resolver_match.app_name == 'music_memory' %}is-active{% endif %}">DJ Austin <span>✦</span></a>
+    </div>
+  </nav>
+  {% endblock %}
+
+  <main id="main-content" class="page-shell">
+    {% if messages %}<div class="container" aria-live="polite">{% for message in messages %}<p class="shop-flash-message">{{ message }}</p>{% endfor %}</div>{% endif %}
     {% block content %}{% endblock %}
-</main>
-<footer class="site-footer">
-    <div><strong>PhygaPlanet</strong><span> · Your personal music planet</span></div>
-    <div class="footer-links">
-        {% if user.is_authenticated %}<a href="{% url 'music:history' %}">تاریخچه شنیدن</a><a href="{% url 'music:playlist_list' %}">پلی‌لیست‌های من</a><a href="{% url 'music:taste_profile' %}">سلیقه موسیقی</a>{% endif %}
+  </main>
+
+  {% block site_footer %}
+  <footer class="site-footer music-footer">
+    <div class="container footer-main">
+      <div class="footer-brand-block">
+        <a class="brand brand-footer" href="{% url 'music:home' %}"><span class="brand-crown" aria-hidden="true">♫</span><span class="brand-wordmark">Phyga<span>Planet</span><small>YOUR WORLD, SMARTER</small></span></a>
+        <p>سیاره‌ای برای شنیدن، کشف‌کردن و ساختن سلیقه موسیقی شخصی.</p>
+      </div>
+      <div class="footer-column"><strong>کشف موسیقی</strong><a href="{% url 'music:song_list' %}">همه آهنگ‌ها</a><a href="{% url 'music:artist_list' %}">هنرمندان</a><a href="{% url 'music:album_list' %}">آلبوم‌ها</a></div>
+      <div class="footer-column"><strong>موسیقی من</strong>{% if user.is_authenticated %}<a href="{% url 'music:history' %}">تاریخچه شنیدن</a><a href="{% url 'music:playlist_list' %}">پلی‌لیست‌ها</a><a href="{% url 'music:taste_profile' %}">سلیقه موسیقی</a>{% else %}<a href="{% url 'accounts:login' %}">ورود به حساب</a><a href="{% url 'accounts:register' %}">ساخت حساب</a>{% endif %}</div>
+      <div class="footer-mike music-footer-dj"><span class="mike-sticker">DJ AUSTIN <b>♫</b></span><strong>صدای خودت را پیدا کن.</strong><p>پیشنهادهای کمتر، اما هماهنگ‌تر با سلیقه‌ات.</p><a href="{% url 'music_memory:chat' %}">گفت‌وگو با DJ Austin ↗</a></div>
     </div>
-</footer>
-<div class="mini-player" id="mini-player" aria-label="پخش‌کننده موسیقی">
-    <div class="player-track"><div class="player-disc" aria-hidden="true">♫</div><div><strong id="player-title">هنوز آهنگی پخش نشده</strong><small id="player-artist">یک آهنگ را برای پخش انتخاب کن</small></div></div>
+    <div class="container footer-bottom"><span>© PhygaPlanet — تمام حقوق محفوظ است.</span><span>LESS BUT ENOUGH <b>♫</b></span></div>
+  </footer>
+  {% endblock %}
+
+  {% block mini_player %}
+  <div class="mini-player" id="mini-player" aria-label="پخش‌کننده موسیقی">
+    <div class="player-track">
+      <div class="player-disc" aria-hidden="true">♫</div>
+      <div><strong id="player-title">هنوز آهنگی پخش نشده</strong><small id="player-artist">یک آهنگ را برای پخش انتخاب کن</small></div>
+    </div>
     <audio id="global-audio" controls preload="none" aria-label="کنترل پخش موسیقی"></audio>
     <span class="player-note">DJ AUSTIN · YOUR SOUND</span>
-</div>
-<script src="{% static 'music/js/music.js' %}" defer></script>
-{% block extra_js %}{% endblock %}
+  </div>
+  {% endblock %}
+
+  <div class="toast-region" aria-live="polite" aria-atomic="true" data-toast-region></div>
+  <script src="{% static 'shop_ui/js/shop.js' %}" defer></script>
+  <script src="{% static 'music/js/music.js' %}" defer></script>
+  {% block extra_js %}{% endblock %}
 </body>
 </html>
