@@ -12,6 +12,7 @@
     <div class="product-meta"><span>{{ product.category_name|default:'یادگاری موسیقی' }}</span>{% if product.is_in_stock %}<span class="stock-dot"><i></i> موجود</span>{% else %}<span class="stock-dot is-out">ناموجود</span>{% endif %}</div>
     <h3><a href="{{ product.detail_url|default:'#' }}">{{ product.name }}</a></h3>
     {% if product.short_description %}<p class="product-description">{{ product.short_description }}</p>{% endif %}
+    {% if product.recommendation_reason %}<p class="product-recommendation-reason"><span aria-hidden="true">✦</span>{{ product.recommendation_reason }}</p>{% endif %}
     <div class="product-card-bottom">
       <div class="price-block">
         {% if product.old_price %}<del>{{ product.old_price|floatformat:0 }} تومان</del>{% endif %}
