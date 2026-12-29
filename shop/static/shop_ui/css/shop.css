@@ -507,3 +507,29 @@ img { max-width: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Short, explainable recommendation notes: LESS BUT ENOUGH. */
+.product-recommendation-reason {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 8px 0 0;
+  color: #665a7d;
+  font-size: 11px;
+  line-height: 1.65;
+}
+.product-recommendation-reason span {
+  flex: 0 0 auto;
+  color: #d29a31;
+  font-size: 12px;
+}
+.product-grid-featured .product-card {
+  min-width: 0;
+}
+@media (max-width: 460px) {
+  .product-recommendation-reason {
+    font-size: 9px;
+    line-height: 1.5;
+  }
+}
