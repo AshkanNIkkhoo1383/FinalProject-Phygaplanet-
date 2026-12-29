@@ -8,6 +8,7 @@ from shop.models import Category, Product, ProductInteraction
 from shop.services.recommendations import (
     _diversify_ranked,
     _popular_products,
+    _user_seed_products,
     content_similarity,
     get_content_recommendations,
     get_frequently_bought_together,
@@ -129,6 +130,31 @@ class RecommendationServiceTests(TestCase):
         self.assertTrue(
             all(getattr(item, "recommendation_reason", "") for item in results)
         )
+
+    def test_dwell_time_and_recommendation_clickthrough_strengthen_view_signal(self):
+        user = get_user_model().objects.create_user(
+            username="dwell-user",
+            email="dwell@example.test",
+            password="Safe-test-password-123",
+        )
+        ProductInteraction.objects.create(
+            user=user,
+            product=self.product_a,
+            event_type="view",
+            source="direct",
+            dwell_time_seconds=0,
+        )
+        ProductInteraction.objects.create(
+            user=user,
+            product=self.product_c,
+            event_type="view",
+            source="recommendation",
+            dwell_time_seconds=120,
+        )
+
+        weights, _products = _user_seed_products(user)
+
+        self.assertGreater(weights[self.product_c.pk], weights[self.product_a.pk])
 
     def test_anonymous_profiles_are_isolated_by_session(self):
         ProductInteraction.objects.create(
