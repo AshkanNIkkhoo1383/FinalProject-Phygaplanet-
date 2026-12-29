@@ -1,0 +1,13 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}دانش و RAG{% endblock %}
+{% block page_heading %}پایگاه دانش موسیقی و RAG{% endblock %}
+{% block content %}
+<div class="page-intro intro-with-action"><p>FAQ، راهنمای سبک‌ها، راهنمای شنیدن، اطلاعات هنرمندان و سیاست‌های موسیقی که DJ Austin از آن‌ها بازیابی می‌کند.</p><a class="button button-primary" href="{% url 'music_memory_admin:knowledge_create' %}">＋ افزودن سند دانش</a></div>
+<form method="get" class="filter-bar music-filter"><input type="search" name="q" value="{{ q }}" placeholder="جست‌وجو در عنوان، پرسش و متن سند"><select name="kind"><option value="">همه انواع دانش</option>{% for value,label in kind_choices %}<option value="{{ value }}" {% if kind == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><select name="status"><option value="">همه وضعیت‌ها</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button button-secondary" type="submit">فیلتر</button></form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>عنوان سند</th><th>نوع</th><th>اولویت</th><th>وضعیت</th><th>قطعه‌های RAG</th><th>به‌روزرسانی</th><th>عملیات</th></tr></thead>
+<tbody>{% for document in page_obj %}
+<tr><td><strong>{{ document.title }}</strong><span class="table-sub">{{ document.tags|join:', ' }}</span></td><td>{{ document.get_knowledge_type_display }}</td><td>{{ document.priority }}</td><td><span class="status-chip status-{{ document.status }}">{{ document.get_status_display }}</span></td><td>{{ document.chunks.count }}</td><td>{{ document.updated_at|date:'Y/m/d H:i' }}</td><td class="table-actions"><a class="button button-outline button-small" href="{% url 'music_memory_admin:knowledge_edit' document.pk %}">ویرایش</a><form method="post" action="{% url 'music_memory_admin:knowledge_delete' document.pk %}" data-confirm="این سند و قطعه‌های وابسته حذف شوند؟">{% csrf_token %}<button class="button button-ghost button-small danger-button" type="submit">حذف</button></form></td></tr>
+{% empty %}<tr><td colspan="7"><div class="empty-state">سند دانشی ثبت نشده است.</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

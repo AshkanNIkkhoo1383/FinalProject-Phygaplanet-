@@ -1,0 +1,13 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}پروفایل سلیقه موسیقی{% endblock %}
+{% block page_heading %}پروفایل سلیقه شنوندگان{% endblock %}
+{% block content %}
+<div class="page-intro"><p>نمایش ترجیحات موسیقی ثبت‌شده و ویژگی‌های رفتاری خلاصه‌شده برای شخصی‌سازی پیشنهادها. اطلاعات این صفحه برای مدیریت محصول است، نه ارزیابی شخصی کاربران.</p></div>
+<form method="get" class="filter-bar music-filter"><input type="search" name="q" value="{{ q }}" placeholder="جست‌وجوی نام کاربری یا ایمیل"><button class="button button-secondary" type="submit">جست‌وجو</button></form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>شنونده</th><th>سبک‌های محبوب</th><th>حال‌وهوا</th><th>فعالیت‌ها</th><th>انرژی</th><th>آخرین به‌روزرسانی</th></tr></thead>
+<tbody>{% for profile in page_obj %}
+<tr><td><strong>{{ profile.user.username }}</strong><span class="table-sub">{{ profile.user.email }}</span></td><td>{% for genre in profile.preferred_genres.all %}<span class="tag">{{ genre.name }}</span> {% empty %}—{% endfor %}</td><td>{{ profile.preferred_moods|join:'، '|default:'—' }}</td><td>{{ profile.preferred_activities|join:'، '|default:'—' }}</td><td>{{ profile.energy|default:'—' }}</td><td>{{ profile.updated_at|date:'Y/m/d H:i' }}</td></tr>
+{% empty %}<tr><td colspan="6"><div class="empty-state">پروفایلی برای نمایش وجود ندارد.</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

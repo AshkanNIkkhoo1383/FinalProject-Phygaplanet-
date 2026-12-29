@@ -1,0 +1,11 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}تنظیم حافظه قطعه{% endblock %}
+{% block page_heading %}تنظیم حافظه «{{ memory.song.title }}»{% endblock %}
+{% block content %}
+<div class="panel form-panel">
+  <div class="memory-meta-grid"><div><small>وضعیت ایندکس</small><strong>{{ memory.get_index_status_display }}</strong></div><div><small>سطح اهمیت</small><strong>{{ memory.get_memory_level_display }}</strong></div><div><small>امتیاز اهمیت</small><strong>{{ memory.importance_score }}</strong></div><div><small>تعداد دسترسی</small><strong>{{ memory.access_count }}</strong></div></div>
+  <p class="muted-note">حافظه محافظت‌شده از بازتنظیم خودکار سطح اهمیت کنار گذاشته می‌شود. این تنظیم، خود قطعه موسیقی را حذف یا ویرایش نمی‌کند.</p>
+  <form method="post">{% csrf_token %}{% for field in form %}<div class="form-field">{{ field }} <label for="{{ field.id_for_label }}">{{ field.label }}</label>{% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
+  <div class="form-actions"><button class="button button-primary" type="submit">ذخیره تنظیمات</button><a class="button button-ghost" href="{% url 'music_memory_admin:memories' %}">بازگشت</a></div></form>
+</div>
+{% endblock %}

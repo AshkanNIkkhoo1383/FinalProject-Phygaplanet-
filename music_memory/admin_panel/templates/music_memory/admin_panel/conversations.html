@@ -1,0 +1,13 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}گفت‌وگوهای DJ Austin{% endblock %}
+{% block page_heading %}گفت‌وگوهای DJ Austin{% endblock %}
+{% block content %}
+<div class="page-intro"><p>نمایش تاریخچه گفت‌وگوها برای عیب‌یابی تجربه کاربر و بررسی مسیر پاسخ‌گویی. پیام‌ها در این بخش فقط خواندنی هستند.</p></div>
+<form method="get" class="filter-bar music-filter"><input type="search" name="q" value="{{ q }}" placeholder="جست‌وجوی عنوان یا نام کاربر"><select name="status"><option value="">همه وضعیت‌ها</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button button-secondary" type="submit">فیلتر</button></form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>گفت‌وگو</th><th>کاربر</th><th>وضعیت</th><th>تعداد پیام</th><th>آخرین فعالیت</th><th>عملیات</th></tr></thead>
+<tbody>{% for conversation in page_obj %}
+<tr><td><strong>{{ conversation.title|default:'گفت‌وگوی بدون عنوان' }}</strong><span class="table-sub">{{ conversation.public_id }}</span></td><td>{{ conversation.user.username|default:'مهمان' }}</td><td><span class="status-chip status-{{ conversation.status }}">{{ conversation.get_status_display }}</span></td><td>{{ conversation.message_count }}</td><td>{{ conversation.last_message_at|date:'Y/m/d H:i' }}</td><td><a class="button button-outline button-small" href="{% url 'music_memory_admin:conversation_detail' conversation.pk %}">مشاهده پیام‌ها</a></td></tr>
+{% empty %}<tr><td colspan="6"><div class="empty-state">گفت‌وگویی برای نمایش وجود ندارد.</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

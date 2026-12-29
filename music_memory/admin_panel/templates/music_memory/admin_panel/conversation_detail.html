@@ -1,0 +1,25 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}جزئیات گفت‌وگو{% endblock %}
+{% block page_heading %}تاریخچه گفت‌وگو با DJ Austin{% endblock %}
+{% block content %}
+<div class="content-grid two-col conversation-layout">
+  <section class="panel">
+    <div class="panel-heading"><div><span class="section-kicker">CHAT TRANSCRIPT</span><h3>{{ conversation.title|default:'گفت‌وگوی بدون عنوان' }}</h3></div><span class="status-chip status-{{ conversation.status }}">{{ conversation.get_status_display }}</span></div>
+    <div class="transcript">
+    {% for item in chat_messages %}
+      <article class="transcript-message {% if item.role == 'user' %}transcript-user{% else %}transcript-assistant{% endif %}">
+        <div class="transcript-meta">{% if item.role == 'user' %}کاربر{% else %}DJ Austin{% endif %} · {{ item.created_at|date:'Y/m/d H:i' }}</div>
+        <p>{{ item.content|linebreaksbr }}</p>
+        {% if item.metadata.retrieval_mode %}<small>روش بازیابی: {{ item.metadata.retrieval_mode }}</small>{% endif %}
+      </article>
+    {% empty %}<div class="empty-state">این گفت‌وگو هنوز پیامی ندارد.</div>{% endfor %}
+    </div>
+  </section>
+  <aside class="panel">
+    <span class="section-kicker">CONVERSATION CONTROL</span><h3>اطلاعات و وضعیت</h3>
+    <div class="conversation-meta"><div><small>کاربر</small><strong>{{ conversation.user.username|default:'مهمان' }}</strong></div><div><small>شناسه عمومی</small><strong class="breakable">{{ conversation.public_id }}</strong></div><div><small>آخرین فعالیت</small><strong>{{ conversation.last_message_at|date:'Y/m/d H:i' }}</strong></div><div><small>ایجاد</small><strong>{{ conversation.created_at|date:'Y/m/d H:i' }}</strong></div></div>
+    <form method="post" class="status-form">{% csrf_token %}<div class="form-field"><label for="{{ form.status.id_for_label }}">{{ form.status.label }}</label>{{ form.status }}</div><button class="button button-primary" type="submit">ذخیره وضعیت</button></form>
+    <a class="button button-ghost full-button" href="{% url 'music_memory_admin:conversations' %}">بازگشت به فهرست</a>
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}رسیدگی به ارجاع{% endblock %}
+{% block page_heading %}رسیدگی به درخواست موسیقی{% endblock %}
+{% block content %}
+<div class="panel form-panel">
+  <div class="handoff-message"><span class="section-kicker">USER REQUEST</span><p>{{ handoff.user_message }}</p><small>{{ handoff.created_at|date:'Y/m/d H:i' }} · {{ handoff.get_reason_display }} · {{ handoff.user.username|default:'کاربر مهمان' }}</small>{% if handoff.classification_reason %}<p class="muted-note">توضیح طبقه‌بندی: {{ handoff.classification_reason }}</p>{% endif %}</div>
+  <form method="post">{% csrf_token %}
+    {% for field in form %}<div class="form-field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}{% if field.errors %}<div class="field-errors">{{ field.errors }}</div>{% endif %}</div>{% endfor %}
+    <div class="form-actions"><button class="button button-primary" type="submit">ذخیره رسیدگی</button><a class="button button-ghost" href="{% url 'music_memory_admin:handoffs' %}">بازگشت به صف</a></div>
+  </form>
+</div>
+{% endblock %}
