@@ -46,6 +46,25 @@
   </section>
 </div>
 
+<section class="panel draft-preview-panel">
+  <div class="panel-heading"><div><span class="section-kicker">STAFF-ONLY SANDBOX</span><h3>آزمایشگاه قطعه‌های پیش‌نویس</h3></div><span class="tag">خصوصی · فقط مدیران</span></div>
+  <p class="muted-note">قطعه‌های Draft را جداگانه ایندکس کن و کیفیت جست‌وجو و رتبه‌بندی DJ Austin را در پنل مدیریت بررسی کن. این داده‌ها وارد بازیابی عمومی نمی‌شوند و وضعیت انتشار یا مجوز دانلودشان تغییر نمی‌کند.</p>
+  <div class="catalog-summary">
+    <span class="tag">{{ draft_songs }} قطعه پیش‌نویس</span>
+    <span class="tag">{{ draft_ready_memories }} حافظه آماده آزمایشی</span>
+    <span class="tag">{{ draft_unindexed_memories }} ایندکس‌نشده</span>
+    <span class="tag">{{ draft_failed_memories }} ناموفق</span>
+  </div>
+  <div class="admin-actions">
+    <form method="post" action="{% url 'music_memory_admin:run_indexing' %}" data-confirm="فقط قطعه‌های پیش‌نویس برای پیش‌نمایش مدیریتی ایندکس می‌شوند. هیچ قطعه‌ای منتشر نمی‌شود. ادامه می‌دهی؟">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="draft_songs">
+      <button class="button button-primary" type="submit">ایندکس پیش‌نویس‌ها برای آزمایش</button>
+    </form>
+    <a class="button button-secondary" href="{% url 'music_memory_admin:draft_preview' %}">بازکردن آزمایشگاه جست‌وجو</a>
+  </div>
+</section>
+
 <div class="stats-grid compact-stats">
   <a class="stat-card purple" href="{% url 'music_memory_admin:profiles' %}"><div class="stat-top"><span>پروفایل‌های سلیقه</span><span class="stat-icon">♡</span></div><strong>{{ profile_count }}</strong><small>ترجیحات اعلام‌شده و آموخته‌شده</small></a>
   <a class="stat-card teal" href="{% url 'music_memory_admin:interactions' %}"><div class="stat-top"><span>تعامل‌های شنیداری</span><span class="stat-icon">⌁</span></div><strong>{{ interaction_count }}</strong><small>{{ recent_interactions }} تعامل در ۷ روز اخیر</small></a>
