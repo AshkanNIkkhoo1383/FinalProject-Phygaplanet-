@@ -45,7 +45,6 @@ class OrderItemInline(admin.TabularInline):
     model = OrderItem
     extra = 0
     can_delete = False
-    show_change_link = True
     readonly_fields = (
         "product", "product_name", "product_slug", "sku", "product_type",
         "artist_name", "album_name", "quantity", "unit_price",
