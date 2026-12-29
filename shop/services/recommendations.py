@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import timedelta
+from math import log1p
 from typing import Any
 
 from django.db.models import Count, Q
@@ -46,6 +47,8 @@ FEATURE_WEIGHTS = {
 
 PROFILE_DAYS = 180
 MAX_PROFILE_EVENTS = 500
+MAX_PROFILE_SEEDS = 40
+MMR_RELEVANCE_WEIGHT = 0.82
 
 
 def _tokens(value: Any) -> set[str]:
@@ -119,11 +122,63 @@ def content_similarity(left: Product, right: Product) -> float:
 
 
 def _popularity(product: Product) -> float:
+    """Return a stored, normalized popularity value."""
     try:
         value = float(product.popularity_score or 0)
     except (TypeError, ValueError):
         value = 0.0
     return max(0.0, min(1.0, value))
+
+
+def _engagement_strength(product: Product) -> float:
+    """Blend actual shop outcomes, giving purchases more weight than views."""
+    return (
+        5.0 * max(0, int(product.purchase_count or 0))
+        + 4.0 * max(0, int(product.cart_add_count or 0))
+        + 3.5 * max(0, int(product.wishlist_count or 0))
+        + 0.8 * max(0, int(product.view_count or 0))
+    )
+
+
+def _popularity_scores(products: list[Product]) -> dict[int, float]:
+    """Combine stored popularity with fresh interaction counters.
+
+    Log normalization limits the effect of a few high-volume products and
+    means the fallback still works before an offline popularity job is run.
+    """
+    strengths = {item.pk: _engagement_strength(item) for item in products}
+    maximum = max(strengths.values(), default=0.0)
+    denominator = log1p(maximum) if maximum > 0 else 0.0
+    scores = {}
+    for item in products:
+        observed = (
+            log1p(strengths[item.pk]) / denominator
+            if denominator > 0 else 0.0
+        )
+        scores[item.pk] = max(
+            0.0,
+            min(1.0, 0.65 * observed + 0.35 * _popularity(item)),
+        )
+    return scores
+
+
+def _rank_popular_products(products: list[Product], *, limit: int) -> list[Product]:
+    scores = _popularity_scores(products)
+    products.sort(
+        key=lambda item: (
+            scores.get(item.pk, 0.0),
+            item.purchase_count or 0,
+            item.cart_add_count or 0,
+            item.view_count or 0,
+            item.created_at,
+        ),
+        reverse=True,
+    )
+    for item in products[:limit]:
+        item.recommendation_mode = "popular"
+        item.recommendation_score = round(scores.get(item.pk, 0.0), 5)
+        item.recommendation_reason = "از انتخاب‌های پرطرفدار فروشگاه"
+    return products[:limit]
 
 
 def _available_candidates(exclude_ids=None):
@@ -138,48 +193,52 @@ def _available_candidates(exclude_ids=None):
 
 
 def _popular_products(*, limit: int, exclude_ids=None) -> list[Product]:
-    queryset = _available_candidates(exclude_ids=exclude_ids)
-    results = list(
-        queryset.order_by("-popularity_score", "-purchase_count", "-view_count", "-created_at")[:limit]
-    )
-    if results:
-        for product in results:
-            product.recommendation_mode = "popular"
-        return results
-
-    # Preserve the old shop behaviour in a new/empty inventory where stock has
-    # not been entered yet. The UI will still show the correct stock status.
-    fallback = published_products()
-    if exclude_ids:
-        fallback = fallback.exclude(pk__in=exclude_ids)
-    fallback_products = list(
-        fallback.order_by("-popularity_score", "-purchase_count", "-view_count", "-created_at")[:limit]
-    )
-    for product in fallback_products:
-        product.recommendation_mode = "popular"
-    return fallback_products
+    candidates = list(_available_candidates(exclude_ids=exclude_ids))
+    if not candidates:
+        # Keep the storefront usable while inventory data is being entered.
+        fallback = published_products()
+        if exclude_ids:
+            fallback = fallback.exclude(pk__in=exclude_ids)
+        candidates = list(fallback)
+    return _rank_popular_products(candidates, limit=limit)
 
 
-def user_has_shop_history(user) -> bool:
-    """True when the authenticated user has at least one usable shop event."""
-    if not user or not getattr(user, "is_authenticated", False):
-        return False
-    return ProductInteraction.objects.filter(
-        user=user,
+def _profile_interactions(user=None, *, session_key: str = ""):
+    """Return only this account's events and/or this anonymous session's events."""
+    queryset = ProductInteraction.objects.filter(
         created_at__gte=timezone.now() - timedelta(days=PROFILE_DAYS),
         event_type__in=tuple(INTERACTION_WEIGHTS.keys()),
-    ).exists()
+    )
+    is_authenticated = bool(user and getattr(user, "is_authenticated", False))
+
+    if is_authenticated:
+        if session_key:
+            queryset = queryset.filter(
+                Q(user=user) | Q(user__isnull=True, session_key=session_key)
+            )
+        else:
+            queryset = queryset.filter(user=user)
+    elif session_key:
+        queryset = queryset.filter(user__isnull=True, session_key=session_key)
+    else:
+        return queryset.none()
+
+    return queryset
 
 
-def _user_seed_products(user) -> tuple[dict[int, float], dict[int, Product]]:
-    """Build a weighted preference profile from recent interactions."""
-    cutoff = timezone.now() - timedelta(days=PROFILE_DAYS)
+def user_has_shop_history(user=None, *, session_key: str = "") -> bool:
+    """True when this account or anonymous session has usable shop events."""
+    return _profile_interactions(user, session_key=session_key).exists()
+
+
+def _user_seed_products(
+    user=None,
+    *,
+    session_key: str = "",
+) -> tuple[dict[int, float], dict[int, Product]]:
+    """Build a weighted preference profile from recent account/session events."""
     interactions = (
-        ProductInteraction.objects.filter(
-            user=user,
-            created_at__gte=cutoff,
-            event_type__in=tuple(INTERACTION_WEIGHTS.keys()),
-        )
+        _profile_interactions(user, session_key=session_key)
         .select_related("product", "product__category")
         .order_by("-created_at")[:MAX_PROFILE_EVENTS]
     )
@@ -208,6 +267,71 @@ def _user_seed_products(user) -> tuple[dict[int, float], dict[int, Product]]:
     return dict(weights), products
 
 
+def _recommendation_reason(
+    product: Product,
+    seeds: dict[int, tuple[Product, float]],
+) -> str:
+    """Explain a recommendation using a feature actually shared with a seed."""
+    candidate_features = _product_features(product)
+    priorities = (
+        ("artist", "هنرمند مشترک با محصولاتی که بررسی کرده‌ای"),
+        ("genres", "نزدیک به سبک موسیقی موردعلاقه‌ات"),
+        ("collection", "از مجموعه‌ای نزدیک به سلیقه‌ات"),
+        ("album", "مرتبط با آلبوم‌هایی که دیده‌ای"),
+        ("product_type", "در نوع یادگاری‌هایی که به آن علاقه نشان داده‌ای"),
+        ("category", "در دسته‌ای نزدیک به انتخاب‌های قبلی‌ات"),
+        ("tags", "دارای ویژگی‌های مشترک با انتخاب‌های قبلی‌ات"),
+        ("audience", "متناسب با نوع کلکسیون مورد توجهت"),
+    )
+    for feature_name, label in priorities:
+        candidate_values = candidate_features[feature_name]
+        if not candidate_values:
+            continue
+        for seed_product, _weight in seeds.values():
+            if candidate_values & _product_features(seed_product)[feature_name]:
+                return label
+    return "بر اساس رفتار اخیرت در فروشگاه"
+
+
+def _diversify_ranked(
+    ranked: list[tuple[float, float, int, Product]],
+    *,
+    limit: int,
+) -> list[Product]:
+    """Use a small MMR rerank so the short list is relevant but not repetitive."""
+    remaining = list(ranked)
+    selected: list[Product] = []
+
+    while remaining and len(selected) < limit:
+        best_index = 0
+        best_key = None
+        for index, row in enumerate(remaining):
+            base_score, personal_score, purchase_count, candidate = row
+            redundancy = max(
+                (
+                    content_similarity(candidate, chosen)
+                    for chosen in selected
+                ),
+                default=0.0,
+            )
+            mmr_score = (
+                MMR_RELEVANCE_WEIGHT * base_score
+                - (1.0 - MMR_RELEVANCE_WEIGHT) * redundancy
+            )
+            key = (mmr_score, base_score, personal_score, purchase_count)
+            if best_key is None or key > best_key:
+                best_key = key
+                best_index = index
+
+        base_score, personal_score, _purchase_count, product = remaining.pop(best_index)
+        product.recommendation_score = round(base_score, 5)
+        product.personalization_score = round(personal_score, 5)
+        product.diversity_score = round(best_key[0], 5)
+        selected.append(product)
+
+    return selected
+
+
 def _rank_from_seeds(
     seeds: dict[int, tuple[Product, float]],
     *,
@@ -225,6 +349,7 @@ def _rank_from_seeds(
 
     ranked: list[tuple[float, float, int, Product]] = []
     best_personal_score = 0.0
+    popularity_scores = _popularity_scores(candidates)
 
     for candidate in candidates:
         personal_score = 0.0
@@ -233,7 +358,10 @@ def _rank_from_seeds(
         personal_score /= seed_total
         best_personal_score = max(best_personal_score, personal_score)
 
-        final_score = (1.0 - popularity_weight) * personal_score + popularity_weight * _popularity(candidate)
+        final_score = (
+            (1.0 - popularity_weight) * personal_score
+            + popularity_weight * popularity_scores.get(candidate.pk, 0.0)
+        )
         ranked.append((final_score, personal_score, candidate.purchase_count or 0, candidate))
 
     # If the available catalogue has no meaningful feature overlap, use the
@@ -243,32 +371,39 @@ def _rank_from_seeds(
         return []
 
     ranked.sort(key=lambda row: (row[0], row[1], row[2]), reverse=True)
-    result = []
-    for final_score, personal_score, _purchase_count, product in ranked[:limit]:
-        product.recommendation_score = round(final_score, 5)
-        product.personalization_score = round(personal_score, 5)
-        result.append(product)
-    return result
+    return _diversify_ranked(ranked, limit=limit)
 
 
-def get_personalized_recommendations(user, *, limit: int = 4) -> list[Product]:
-    """Hybrid recommendation for a user, with popularity fallback for guests.
+def get_personalized_recommendations(
+    user=None,
+    *,
+    session_key: str = "",
+    limit: int = 4,
+) -> list[Product]:
+    """Hybrid account/session recommendations with a popularity cold-start.
 
-    The content-based component compares product metadata. The user profile is
-    built from weighted recent interactions. Popularity provides a small
-    tie-breaker and a cold-start fallback.
+    Authenticated profiles combine account history with any anonymous events
+    from the same current session; guests are personalized only within their
+    own session. The visible list stays short and receives a diversity rerank.
     """
     limit = max(1, min(int(limit), 24))
-    if not user or not getattr(user, "is_authenticated", False):
-        return _popular_products(limit=limit)
-
-    weights, seed_products = _user_seed_products(user)
+    weights, seed_products = _user_seed_products(
+        user,
+        session_key=session_key,
+    )
     if not weights:
         return _popular_products(limit=limit)
 
+    # Bound the expensive content-similarity loop while retaining every
+    # interacted product in the exclusion set.
+    strongest_ids = sorted(
+        weights,
+        key=lambda product_id: weights[product_id],
+        reverse=True,
+    )[:MAX_PROFILE_SEEDS]
     seeds = {
-        product_id: (seed_products[product_id], weight)
-        for product_id, weight in weights.items()
+        product_id: (seed_products[product_id], weights[product_id])
+        for product_id in strongest_ids
         if product_id in seed_products
     }
     recommendations = _rank_from_seeds(
@@ -279,6 +414,9 @@ def get_personalized_recommendations(user, *, limit: int = 4) -> list[Product]:
     if recommendations:
         for product in recommendations:
             product.recommendation_mode = "personalized"
+            product.recommendation_reason = _recommendation_reason(
+                product, seeds
+            )
         return recommendations
 
     return _popular_products(limit=limit, exclude_ids=set(weights)) or _popular_products(limit=limit)
@@ -297,6 +435,9 @@ def get_content_recommendations(product: Product, *, limit: int = 4) -> list[Pro
     if recommendations:
         for item in recommendations:
             item.recommendation_mode = "content_based"
+            item.recommendation_reason = _recommendation_reason(
+                item, seed
+            )
         return recommendations
 
     # Sparse metadata fallback: keep recommendations within the same product
@@ -310,6 +451,7 @@ def get_content_recommendations(product: Product, *, limit: int = 4) -> list[Pro
     if fallback:
         for item in fallback:
             item.recommendation_mode = "content_based_fallback"
+            item.recommendation_reason = "در همان دسته‌ی این محصول"
         return fallback
 
     candidates = published_products().exclude(pk=product.pk)
@@ -320,6 +462,7 @@ def get_content_recommendations(product: Product, *, limit: int = 4) -> list[Pro
     fallback = list(candidates.order_by("-popularity_score", "-purchase_count", "-created_at")[:limit])
     for item in fallback:
         item.recommendation_mode = "popular_fallback"
+        item.recommendation_reason = "از انتخاب‌های پرطرفدار فروشگاه"
     return fallback
 
 
@@ -409,6 +552,7 @@ def get_frequently_bought_together(
         candidate.association_confidence = round(confidence, 5)
         candidate.association_lift = round(lift, 5)
         candidate.recommendation_mode = "association_rule"
+        candidate.recommendation_reason = "در سفارش‌های پرداخت‌شده کنار این کالا دیده شده"
         ranked.append((lift, confidence, pair_count, candidate))
 
     ranked.sort(key=lambda row: (row[0], row[1], row[2]), reverse=True)
