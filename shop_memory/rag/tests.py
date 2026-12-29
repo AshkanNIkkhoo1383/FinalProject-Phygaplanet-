@@ -1,12 +1,15 @@
 """Fast unit tests for RAG helpers (run with: python manage.py test shop_memory.rag)."""
 
+from decimal import Decimal
 from unittest.mock import Mock, patch
 
 import numpy as np
-from django.test import SimpleTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 
 from .embeddings import EmbeddingService
 from .retriever import ShopRetriever
+from shop.models import Category, Product
+from shop_memory.models import ProductMemory
 
 
 class EmbeddingServiceTests(SimpleTestCase):
@@ -67,3 +70,53 @@ class RetrieverHelperTests(SimpleTestCase):
     def test_top_k_is_bounded(self):
         with self.assertRaises(ValueError):
             ShopRetriever._validate_top_k(1000)
+
+
+class ShopColorFilterDatabaseTests(TestCase):
+    def setUp(self):
+        self.category = Category.objects.create(name="Color Filter Test Category")
+
+    def create_memory(self, *, name, color, material="ceramic"):
+        product = Product.objects.create(
+            name=name,
+            category=self.category,
+            product_type="mug",
+            status="published",
+            price=Decimal("125000"),
+            currency_code="IRR",
+            stock_quantity=3,
+            specifications={"color": color, "material": material},
+        )
+        memory = ProductMemory.objects.create(
+            product=product,
+            searchable_text=f"{name} {color} {material}",
+            summary=f"{color} {material}",
+            extracted_attributes={"color": color, "material": material},
+            index_status=ProductMemory.IndexStatus.READY,
+        )
+        return product, memory
+
+    def test_explicit_blue_filter_never_returns_white_ceramic_mug(self):
+        blue_product, _ = self.create_memory(name="ماگ آبی", color="blue")
+        white_product, _ = self.create_memory(name="ماگ سفید سرامیکی", color="white")
+
+        results = ShopRetriever._lexical_products(
+            "ماگ",
+            {"product_type": "mug", "color": "blue"},
+            top_k=10,
+        )
+
+        result_ids = [memory.product_id for memory in results]
+        self.assertIn(blue_product.pk, result_ids)
+        self.assertNotIn(white_product.pk, result_ids)
+
+    def test_persian_blue_filter_matches_persian_blue_specification(self):
+        blue_product, _ = self.create_memory(name="ماگ آبی روشن", color="آبی روشن")
+
+        results = ShopRetriever._lexical_products(
+            "ماگ",
+            {"product_type": "mug", "color": "blue"},
+            top_k=10,
+        )
+
+        self.assertIn(blue_product.pk, [memory.product_id for memory in results])
