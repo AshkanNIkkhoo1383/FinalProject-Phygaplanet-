@@ -90,8 +90,16 @@ def product_to_ui(product, *, featured=False, source="direct"):
         "price": display_price,
         "old_price": old_price,
         "stock": product.stock_quantity,
-        "badge": "تخفیف ویژه" if sale_active else ("انتخاب مایک" if featured else ""),
+        "badge": (
+            "تخفیف ویژه" if sale_active
+            else (
+                "پیشنهاد شخصی"
+                if featured and getattr(product, "recommendation_mode", "") == "personalized"
+                else ("انتخاب مایک" if featured else "")
+            )
+        ),
         "badge_kind": "yellow" if sale_active else "lime",
+        "recommendation_reason": getattr(product, "recommendation_reason", ""),
         "short_description": product.short_description or ai_summary[:220],
         "sku": product.sku,
         "artist_name": product.artist_name,
