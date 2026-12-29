@@ -47,12 +47,12 @@ class MikeNoResultsViewTests(SimpleTestCase):
         self.assertEqual(response.json()["products"], [])
 
 
+class ShopScopeGuardRegressionTests(SimpleTestCase):
     def test_mug_with_requested_color_and_want_phrase_is_obvious_shop_intent(self):
         self.assertTrue(
             ShopScopeGuard._is_obvious_shop_request("یه ماگ آبی می‌خوام")
         )
 
-class ShopScopeGuardRegressionTests(SimpleTestCase):
     def test_clear_merchandise_purchase_is_fast_pathed_to_shop(self):
         self.assertTrue(
             ShopScopeGuard._is_obvious_shop_request("قیمت ماگ گروه راک چنده؟")
