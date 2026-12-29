@@ -47,7 +47,7 @@ Rules:
 
     @staticmethod
     def _language_instruction(query):
-        if re.search(r"[\\u0600-\\u06FF]", query or ""):
+        if re.search(r"[\u0600-\u06FF]", query or ""):
             return (
                 "الزام قطعی زبان پاسخ: تمام توضیحات، پرسش‌ها، دلیل پیشنهادها و متن نهایی را "
                 "فقط به فارسی روان بنویس. انگلیسی بودن عنوان آهنگ‌ها، نام هنرمندان یا داده‌های "
@@ -289,7 +289,7 @@ Rules:
         language_instruction = cls._language_instruction(query)
         messages = [{
             "role": "system",
-            "content": f"{cls.SYSTEM_PROMPT}\\n\\n{language_instruction}",
+            "content": f"{cls.SYSTEM_PROMPT}\n\n{language_instruction}",
         }]
         messages.extend(cls._sanitize_history(history))
         context = {
