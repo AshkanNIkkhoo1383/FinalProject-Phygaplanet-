@@ -63,10 +63,12 @@ Rules:
         ("navy", "سرمه‌ای", ("سرمه‌ای", "سرمه ای", "navy blue", "navy")),
         ("turquoise", "فیروزه‌ای", ("فیروزه‌ای", "فیروزه ای", "turquoise", "teal")),
         ("blue", "آبی", ("آبی", "blue")),
-        ("white", "سفید", ("سفید", "white", "ivory")),
+        ("white", "سفید", ("سفید سرامیکی", "سفید مات", "سفید", "white", "off white", "off-white", "ivory")),
         ("black", "مشکی", ("مشکی", "سیاه", "black")),
         ("red", "قرمز", ("قرمز", "سرخ", "red")),
-        ("green", "سبز", ("سبز", "green")),
+        ("lime_green", "سبز لیمویی", ("سبز لیمویی", "سبز لیمویی روشن", "lime green")),
+        ("light_green", "سبز روشن", ("سبز روشن", "light green", "mint green")),
+        ("green", "سبز", ("سبز تیره", "سبز", "green", "dark green")),
         ("yellow", "زرد", ("زرد", "yellow")),
         ("pink", "صورتی", ("صورتی", "pink")),
         ("purple", "بنفش", ("بنفش", "purple", "violet")),
@@ -76,6 +78,7 @@ Rules:
         ("beige", "بژ", ("بژ", "کرم", "beige", "cream")),
     )
     BLUE_FAMILY = {"blue", "light_blue", "dark_blue", "navy"}
+    GREEN_FAMILY = {"green", "lime_green", "light_green"}
 
     @staticmethod
     def _clip(value, limit):
@@ -90,13 +93,37 @@ Rules:
         return re.sub(r"\s+", " ", value).strip()
 
     @classmethod
-    def _identify_color(cls, value):
-        text = f" {cls._normalize_query_text(value)} "
+    def _color_term_is_negated(cls, text, start, term_length):
+        prefix = text[max(0, start - 36):start]
+        suffix = text[start + term_length:start + term_length + 28]
+        negations = (
+            "نه", "بدون", "نمیخوام", "نمی خوام", "نمیخواهم",
+            "نمی خواهم", "نمیخام", "نمی پسندم", "نمیپسندم",
+            "غیر از", "نمیخواستم", "don't want", "do not want",
+            "not", "except",
+        )
+        return any(term in prefix or term in suffix for term in negations)
+
+    @classmethod
+    def _identify_color(cls, value, *, honor_negation=True):
+        normalized_text = cls._normalize_query_text(value)
+        text = f" {normalized_text} "
         for color_key, label, aliases in cls.COLOR_RULES:
             for alias in sorted(aliases, key=len, reverse=True):
                 normalized_alias = cls._normalize_query_text(alias)
-                if normalized_alias and f" {normalized_alias} " in text:
-                    return {"key": color_key, "label": label, "raw": str(value or "")[:160]}
+                if not normalized_alias:
+                    continue
+                match = re.search(
+                    r"(?<!\\w)" + re.escape(normalized_alias) + r"(?!\\w)",
+                    normalized_text,
+                )
+                if not match:
+                    continue
+                if honor_negation and cls._color_term_is_negated(
+                    normalized_text, match.start(), len(normalized_alias)
+                ):
+                    continue
+                return {"key": color_key, "label": label, "raw": str(value or "")[:160]}
         return None
 
     @classmethod
@@ -157,6 +184,8 @@ Rules:
         actual_key = actual.get("key")
         if requested_key == "blue":
             return actual_key in cls.BLUE_FAMILY
+        if requested_key == "green":
+            return actual_key in cls.GREEN_FAMILY
         return requested_key == actual_key
 
     @classmethod
