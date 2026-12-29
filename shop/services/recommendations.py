@@ -43,6 +43,11 @@ FEATURE_WEIGHTS = {
     "genres": 3.0,
     "tags": 1.5,
     "audience": 1.0,
+    "cluster": 2.0,
+    "price_segment": 0.8,
+    "ai_keywords": 2.0,
+    "ai_attributes": 1.5,
+    "specifications": 1.0,
 }
 
 PROFILE_DAYS = 180
@@ -92,6 +97,16 @@ def _product_features(product: Product) -> dict[str, set[str]]:
         "genres": _tokens(product.music_genres),
         "tags": _tokens(product.tags),
         "audience": _tokens(product.target_audience),
+        "cluster": _tokens(product.cluster_label),
+        "price_segment": _tokens(product.price_segment),
+        "ai_keywords": _tokens(
+            product.ai_keywords if product.ai_status == "processed" else []
+        ),
+        "ai_attributes": _tokens(
+            product.ai_extracted_attributes
+            if product.ai_status == "processed" else {}
+        ),
+        "specifications": _tokens(product.specifications),
     }
 
 
@@ -99,6 +114,20 @@ def content_similarity(left: Product, right: Product) -> float:
     """Weighted Jaccard similarity over the structured product attributes."""
     left_features = _product_features(left)
     right_features = _product_features(right)
+
+    # Product type/category alone are too broad to establish taste
+    # (e.g. every physical album would otherwise look like a perfect match).
+    informative_features = (
+        "artist", "album", "collection", "genres", "tags",
+        "audience", "cluster", "ai_keywords", "ai_attributes",
+        "specifications",
+    )
+    has_informative_overlap = any(
+        left_features[name] & right_features[name]
+        for name in informative_features
+    )
+    if not has_informative_overlap:
+        return 0.0
 
     weighted_score = 0.0
     available_weight = 0.0
@@ -267,7 +296,20 @@ def _user_seed_products(
         if event.event_type in {"purchase", "cart"}:
             quantity_factor = min(3.0, max(1.0, float(event.quantity or 1)))
 
-        weights[product.pk] += base_weight * recency_factor * quantity_factor
+        dwell_factor = 1.0
+        if event.event_type == "view":
+            dwell_factor += min(120, max(0, int(event.dwell_time_seconds or 0))) / 120.0
+
+        source_factor = 1.0
+        if event.source == "recommendation" and event.event_type in {"view", "click"}:
+            source_factor = 1.25
+        elif event.source == "search" and event.event_type in {"view", "click"}:
+            source_factor = 1.10
+
+        weights[product.pk] += (
+            base_weight * recency_factor * quantity_factor
+            * dwell_factor * source_factor
+        )
         products[product.pk] = product
 
     return dict(weights), products
