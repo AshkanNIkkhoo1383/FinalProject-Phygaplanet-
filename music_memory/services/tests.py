@@ -603,6 +603,8 @@ class DJAustinResponseLanguageTests(SimpleTestCase):
             patch.object(DJAustinRAG, "_profile_has_signal", return_value=False),
             patch("music_memory.services.dj_austin.MusicRecommendationService.has_personalization_signal",
                   return_value=False),
+            patch("music_memory.services.dj_austin.MusicRecommendationService.recommend",
+                  return_value=[]),
             patch("music_memory.services.dj_austin.MusicLLMClient.chat",
                   return_value="پاسخ آزمایشی") as llm_chat,
         ):
@@ -621,7 +623,7 @@ class DJAustinResponseLanguageTests(SimpleTestCase):
         system_prompt = self._system_prompt_for("یک آهنگ جاز آرام معرفی کن")
         self.assertIn("الزام قطعی زبان پاسخ", system_prompt)
         self.assertIn("فقط به فارسی روان", system_prompt)
-        self.assertIn("never english", system_prompt.lower())
+        self.assertIn("مجوز پاسخ انگلیسی نیست", system_prompt)
 
     def test_english_message_keeps_english_response_language(self):
         system_prompt = self._system_prompt_for("Recommend a calm jazz song")
