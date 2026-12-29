@@ -94,15 +94,21 @@ Rules:
 
     @classmethod
     def _color_term_is_negated(cls, text, start, term_length):
-        prefix = text[max(0, start - 36):start]
-        suffix = text[start + term_length:start + term_length + 28]
+        prefix = cls._normalize_query_text(text[max(0, start - 36):start])
+        suffix = cls._normalize_query_text(text[start + term_length:start + term_length + 28])
+        prefix = f" {prefix} "
+        suffix = f" {suffix} "
         negations = (
             "نه", "بدون", "نمیخوام", "نمی خوام", "نمیخواهم",
             "نمی خواهم", "نمیخام", "نمی پسندم", "نمیپسندم",
             "غیر از", "نمیخواستم", "don't want", "do not want",
             "not", "except",
         )
-        return any(term in prefix or term in suffix for term in negations)
+        return any(
+            f" {cls._normalize_query_text(term)} " in prefix
+            or f" {cls._normalize_query_text(term)} " in suffix
+            for term in negations
+        )
 
     @classmethod
     def _identify_color(cls, value, *, honor_negation=True):
