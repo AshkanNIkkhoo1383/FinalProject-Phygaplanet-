@@ -110,6 +110,22 @@ class SongAdminForm(forms.ModelForm):
     def clean_search_keywords_text(self):
         return _parse_tags(self.cleaned_data["search_keywords_text"], "کلیدواژه‌ها")
 
+
+    def clean(self):
+        cleaned = super().clean()
+        downloadable_rights = {
+            Song.RightsStatus.PLATFORM_OWNED,
+            Song.RightsStatus.LICENSED,
+            Song.RightsStatus.PUBLIC_DOMAIN,
+            Song.RightsStatus.AUTHORIZED,
+        }
+        if cleaned.get("allow_download") and cleaned.get("rights_status") not in downloadable_rights:
+            self.add_error(
+                "allow_download",
+                "برای فعال‌کردن دانلود، وضعیت حقوق نشر باید مالکیت پلتفرم، مجوز، دامنه عمومی یا اجازه آپلودکننده باشد.",
+            )
+        return cleaned
+
     def save(self, commit=True):
         obj = super().save(commit=False)
         obj.mood_tags = self.cleaned_data.get("mood_tags_text", [])
@@ -180,6 +196,62 @@ class MusicKnowledgeDocumentForm(forms.ModelForm):
         if commit:
             obj.save()
         return obj
+
+
+class ArtistAdminForm(forms.ModelForm):
+    class Meta:
+        model = Artist
+        fields = ["name", "bio", "photo"]
+        labels = {"name": "نام هنرمند", "bio": "زندگینامه و توضیحات", "photo": "تصویر هنرمند"}
+        widgets = {
+            "bio": forms.Textarea(attrs={"rows": 5}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = (
+                field.widget.attrs.get("class", "") + " form-control"
+            ).strip()
+
+
+class AlbumAdminForm(forms.ModelForm):
+    class Meta:
+        model = Album
+        fields = ["title", "artists", "cover", "release_date", "description"]
+        labels = {
+            "title": "عنوان آلبوم", "artists": "هنرمندان",
+            "cover": "کاور آلبوم", "release_date": "تاریخ انتشار",
+            "description": "توضیحات",
+        }
+        widgets = {
+            "artists": forms.SelectMultiple(attrs={"size": 6}),
+            "release_date": forms.DateInput(attrs={"type": "date"}),
+            "description": forms.Textarea(attrs={"rows": 5}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["artists"].queryset = Artist.objects.order_by("name")
+        for field in self.fields.values():
+            field.widget.attrs["class"] = (
+                field.widget.attrs.get("class", "") + " form-control"
+            ).strip()
+
+
+class GenreAdminForm(forms.ModelForm):
+    class Meta:
+        model = Genre
+        fields = ["name", "description"]
+        labels = {"name": "نام سبک", "description": "توضیح کوتاه"}
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            field.widget.attrs["class"] = (
+                field.widget.attrs.get("class", "") + " form-control"
+            ).strip()
 
 
 class MusicSongMemoryAdminForm(forms.ModelForm):

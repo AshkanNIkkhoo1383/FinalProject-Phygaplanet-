@@ -1,0 +1,13 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}سبک‌های موسیقی{% endblock %}
+{% block page_heading %}مدیریت سبک‌های موسیقی{% endblock %}
+{% block content %}
+<div class="page-intro intro-with-action"><p>تعریف ژانرها و کنترل ارتباط آن‌ها با قطعه‌ها و پیشنهادهای شخصی‌سازی‌شده.</p><a class="button button-primary" href="{% url 'music_memory_admin:genre_create' %}">＋ افزودن سبک</a></div>
+<form method="get" class="filter-bar music-filter"><input type="search" name="q" value="{{ q }}" placeholder="جست‌وجوی نام یا توضیح سبک"><button class="button button-secondary" type="submit">جست‌وجو</button><a class="button button-ghost" href="{% url 'music_memory_admin:genres' %}">پاک‌کردن</a></form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>سبک</th><th>توضیح</th><th>قطعه‌های منتشرشده</th><th>عملیات</th></tr></thead>
+<tbody>{% for genre in page_obj %}
+<tr><td><strong>{{ genre.name }}</strong></td><td>{{ genre.description|default:'—' }}</td><td>{{ genre.published_song_count }}</td><td><div class="row-actions"><a class="button button-outline button-small" href="{% url 'music_memory_admin:genre_edit' genre.pk %}">ویرایش</a><form method="post" action="{% url 'music_memory_admin:genre_delete' genre.pk %}" data-confirm="این سبک حذف شود؟ قطعه‌های موسیقی حذف نخواهند شد.">{% csrf_token %}<button class="button button-ghost button-small danger-button" type="submit">حذف</button></form></div></td></tr>
+{% empty %}<tr><td colspan="4"><div class="empty-state">سبکی ثبت نشده است.</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

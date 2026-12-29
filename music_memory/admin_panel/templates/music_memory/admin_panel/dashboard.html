@@ -9,6 +9,7 @@
 
 <div class="stats-grid">
   <a class="stat-card lime" href="{% url 'music_memory_admin:songs' %}"><div class="stat-top"><span>قطعه‌های موسیقی</span><span class="stat-icon">♫</span></div><strong>{{ song_count }}</strong><small>{{ published_songs }} منتشرشده · {{ draft_songs }} پیش‌نویس</small></a>
+  <a class="stat-card teal" href="{% url 'music_memory_admin:artists' %}"><div class="stat-top"><span>هنرمندان</span><span class="stat-icon">♟</span></div><strong>{{ artist_count }}</strong><small>پروفایل‌های هنرمندان کاتالوگ</small></a>
   <a class="stat-card purple" href="{% url 'music_memory_admin:memories' %}"><div class="stat-top"><span>حافظه‌های آماده</span><span class="stat-icon">◈</span></div><strong>{{ ready_memories }}</strong><small>{{ pending_memories }} در انتظار · {{ failed_memories }} ناموفق</small></a>
   <a class="stat-card pink" href="{% url 'music_memory_admin:knowledge' %}"><div class="stat-top"><span>اسناد دانش موسیقی</span><span class="stat-icon">✦</span></div><strong>{{ knowledge_count }}</strong><small>{{ published_knowledge }} سند منتشرشده · {{ pending_chunks }} قطعه بدون embedding</small></a>
   <a class="stat-card teal" href="{% url 'music_memory_admin:handoffs' %}"><div class="stat-top"><span>ارجاع‌های منتظر</span><span class="stat-icon">◉</span></div><strong>{{ pending_handoffs }}</strong><small>نیازمند رسیدگی انسانی</small></a>
@@ -21,7 +22,8 @@
     <div class="admin-actions">
       <form method="post" action="{% url 'music_memory_admin:run_indexing' %}">{% csrf_token %}<input type="hidden" name="action" value="songs"><button class="button button-primary" type="submit">ایندکس قطعه‌های منتشرشده</button></form>
       <form method="post" action="{% url 'music_memory_admin:run_indexing' %}">{% csrf_token %}<input type="hidden" name="action" value="knowledge"><button class="button button-secondary" type="submit">ایندکس اسناد دانش</button></form>
-      <form method="post" action="{% url 'music_memory_admin:run_indexing' %}" class="force-index-form" data-confirm="بازسازی اجباری ممکن است زمان‌بر باشد. ادامه می‌دهی؟">{% csrf_token %}<input type="hidden" name="action" value="songs"><input type="hidden" name="force" value="1"><button class="button button-outline" type="submit">بازسازی اجباری قطعه‌ها</button></form>
+      <form method="post" action="{% url 'music_memory_admin:run_indexing' %}" class="force-index-form" data-confirm="بازسازی اجباری قطعه‌ها ممکن است زمان‌بر باشد. ادامه می‌دهی؟">{% csrf_token %}<input type="hidden" name="action" value="songs"><input type="hidden" name="force" value="1"><button class="button button-outline" type="submit">بازسازی اجباری قطعه‌ها</button></form>
+      <form method="post" action="{% url 'music_memory_admin:run_indexing' %}" class="force-index-form" data-confirm="بازسازی اجباری embedding اسناد دانش ممکن است زمان‌بر باشد. ادامه می‌دهی؟">{% csrf_token %}<input type="hidden" name="action" value="knowledge"><input type="hidden" name="force" value="1"><button class="button button-outline" type="submit">بازسازی اجباری اسناد RAG</button></form>
       <form method="post" action="{% url 'music_memory_admin:rebalance' %}" data-confirm="سطح اهمیت حافظه‌های محافظت‌نشده بازتنظیم شود؟">{% csrf_token %}<button class="button button-ghost" type="submit">بازتنظیم سطح اهمیت حافظه‌ها</button></form>
     </div>
     <div class="memory-progress">
@@ -65,4 +67,14 @@
     {% empty %}<div class="empty-state">هنوز سند دانشی ثبت نشده است.</div>{% endfor %}
   </section>
 </div>
+
+<section class="panel lower-grid">
+  <div class="panel-heading"><div><span class="section-kicker">RECENT CATALOG UPDATES</span><h3>آخرین قطعه‌های ثبت‌شده</h3></div><a href="{% url 'music_memory_admin:songs' %}" class="text-link">مشاهده کاتالوگ</a></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>قطعه</th><th>هنرمندان</th><th>وضعیت</th><th>آخرین تغییر</th><th>عملیات</th></tr></thead>
+    <tbody>{% for song in recent_songs %}
+      <tr><td><strong>{{ song.title }}</strong></td><td>{% for artist in song.artists.all %}{{ artist.name }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</td><td><span class="status-chip status-{{ song.status }}">{{ song.get_status_display }}</span></td><td>{{ song.updated_at|date:'Y/m/d H:i' }}</td><td><a class="button button-outline button-small" href="{% url 'music_memory_admin:song_edit' song.pk %}">ویرایش</a></td></tr>
+    {% empty %}<tr><td colspan="5"><div class="empty-state">قطعه‌ای ثبت نشده است.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
 {% endblock %}

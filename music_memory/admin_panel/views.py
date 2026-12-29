@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from music.models import Artist, Song
+from music.models import Album, Artist, Genre, Song
 from music.models_extra import (
     FavoriteSong,
     MusicInteraction,
@@ -27,6 +27,9 @@ from music_memory.services.memory_manager import MusicMemoryManager
 from shop_memory.models import LLMConfiguration
 
 from .forms import (
+    AlbumAdminForm,
+    ArtistAdminForm,
+    GenreAdminForm,
     MusicConversationStatusForm,
     MusicHandoffUpdateForm,
     MusicKnowledgeDocumentForm,
@@ -130,8 +133,12 @@ def song_form(request, pk=None):
                 except Exception as exc:
                     messages.warning(request, f"قطعه ذخیره شد، اما ایندکس حافظه انجام نشد: {type(exc).__name__}")
             else:
-                MusicSongMemory.objects.filter(song=obj).delete()
-                messages.success(request, "اطلاعات قطعه ذخیره شد؛ چون منتشر نیست، از حافظه بازیابی خارج شد.")
+                # The retriever filters by song status. Keep the memory row so
+                # its access history and existing vector are not destroyed.
+                messages.success(
+                    request,
+                    "اطلاعات قطعه ذخیره شد؛ چون منتشر نیست در بازیابی استفاده نمی‌شود و سابقه حافظه حفظ شد.",
+                )
             return redirect("music_memory_admin:songs")
     else:
         form = SongAdminForm(instance=song)
@@ -157,6 +164,165 @@ def reindex_song(request, pk):
         except Exception as exc:
             messages.error(request, f"بازسازی حافظه انجام نشد: {type(exc).__name__}: {exc}")
     return redirect("music_memory_admin:songs")
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def artists(request):
+    queryset = Artist.objects.annotate(
+        published_song_count=Count(
+            "songs",
+            filter=Q(songs__status=Song.Status.PUBLISHED),
+            distinct=True,
+        )
+    ).order_by("name")
+    query = request.GET.get("q", "").strip()
+    if query:
+        queryset = queryset.filter(Q(name__icontains=query) | Q(bio__icontains=query))
+    return render(request, "music_memory/admin_panel/artists.html", {
+        "page_obj": _paginate(request, queryset), "q": query,
+        "pagination_query": _pagination_query(request),
+    })
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def artist_form(request, pk=None):
+    artist = get_object_or_404(Artist, pk=pk) if pk is not None else None
+    if request.method == "POST":
+        form = ArtistAdminForm(request.POST, request.FILES, instance=artist)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "اطلاعات هنرمند ذخیره شد.")
+            return redirect("music_memory_admin:artists")
+    else:
+        form = ArtistAdminForm(instance=artist)
+    return render(request, "music_memory/admin_panel/catalog_form.html", {
+        "form": form, "page_title": "ویرایش هنرمند" if artist else "افزودن هنرمند",
+        "back_url": "music_memory_admin:artists",
+    })
+
+
+@staff_member_required(login_url=LOGIN_URL)
+@require_POST
+def artist_delete(request, pk):
+    artist = get_object_or_404(Artist, pk=pk)
+    artist.delete()
+    messages.success(request, "هنرمند حذف شد؛ قطعه‌ها و آلبوم‌ها باقی می‌مانند اما ارتباطشان با این هنرمند حذف می‌شود.")
+    return redirect("music_memory_admin:artists")
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def albums(request):
+    queryset = Album.objects.prefetch_related("artists").annotate(
+        published_song_count=Count(
+            "songs",
+            filter=Q(songs__status=Song.Status.PUBLISHED),
+            distinct=True,
+        )
+    ).order_by("-release_date", "title")
+    query = request.GET.get("q", "").strip()
+    if query:
+        queryset = queryset.filter(
+            Q(title__icontains=query) | Q(artists__name__icontains=query)
+        ).distinct()
+    return render(request, "music_memory/admin_panel/albums.html", {
+        "page_obj": _paginate(request, queryset), "q": query,
+        "pagination_query": _pagination_query(request),
+    })
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def album_form(request, pk=None):
+    album = get_object_or_404(Album, pk=pk) if pk is not None else None
+    if request.method == "POST":
+        form = AlbumAdminForm(request.POST, request.FILES, instance=album)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "اطلاعات آلبوم ذخیره شد.")
+            return redirect("music_memory_admin:albums")
+    else:
+        form = AlbumAdminForm(instance=album)
+    return render(request, "music_memory/admin_panel/catalog_form.html", {
+        "form": form, "page_title": "ویرایش آلبوم" if album else "افزودن آلبوم",
+        "back_url": "music_memory_admin:albums",
+    })
+
+
+@staff_member_required(login_url=LOGIN_URL)
+@require_POST
+def album_delete(request, pk):
+    album = get_object_or_404(Album, pk=pk)
+    album.delete()
+    messages.success(request, "آلبوم حذف شد؛ قطعه‌های وابسته باقی می‌مانند و ارتباط آلبوم آن‌ها خالی می‌شود.")
+    return redirect("music_memory_admin:albums")
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def genres(request):
+    queryset = Genre.objects.annotate(
+        published_song_count=Count(
+            "songs",
+            filter=Q(songs__status=Song.Status.PUBLISHED),
+            distinct=True,
+        )
+    ).order_by("name")
+    query = request.GET.get("q", "").strip()
+    if query:
+        queryset = queryset.filter(
+            Q(name__icontains=query) | Q(description__icontains=query)
+        )
+    return render(request, "music_memory/admin_panel/genres.html", {
+        "page_obj": _paginate(request, queryset), "q": query,
+        "pagination_query": _pagination_query(request),
+    })
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def genre_form(request, pk=None):
+    genre = get_object_or_404(Genre, pk=pk) if pk is not None else None
+    if request.method == "POST":
+        form = GenreAdminForm(request.POST, instance=genre)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "اطلاعات سبک موسیقی ذخیره شد.")
+            return redirect("music_memory_admin:genres")
+    else:
+        form = GenreAdminForm(instance=genre)
+    return render(request, "music_memory/admin_panel/catalog_form.html", {
+        "form": form, "page_title": "ویرایش سبک موسیقی" if genre else "افزودن سبک موسیقی",
+        "back_url": "music_memory_admin:genres",
+    })
+
+
+@staff_member_required(login_url=LOGIN_URL)
+@require_POST
+def genre_delete(request, pk):
+    genre = get_object_or_404(Genre, pk=pk)
+    genre.delete()
+    messages.success(request, "سبک موسیقی حذف شد؛ قطعه‌های وابسته باقی می‌مانند.")
+    return redirect("music_memory_admin:genres")
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def playlists(request):
+    queryset = Playlist.objects.select_related("user").annotate(
+        song_count=Count("entries", distinct=True)
+    ).order_by("-updated_at")
+    visibility = request.GET.get("visibility", "")
+    query = request.GET.get("q", "").strip()
+    if visibility == "public":
+        queryset = queryset.filter(is_public=True)
+    elif visibility == "private":
+        queryset = queryset.filter(is_public=False)
+    if query:
+        queryset = queryset.filter(
+            Q(name__icontains=query)
+            | Q(user__username__icontains=query)
+            | Q(description__icontains=query)
+        )
+    return render(request, "music_memory/admin_panel/playlists.html", {
+        "page_obj": _paginate(request, queryset), "q": query,
+        "visibility": visibility, "pagination_query": _pagination_query(request),
+    })
 
 
 @staff_member_required(login_url=LOGIN_URL)
@@ -277,14 +443,17 @@ def run_indexing(request):
         except Exception as exc:
             messages.error(request, f"ایندکس قطعه‌ها انجام نشد: {type(exc).__name__}: {exc}")
     elif action == "knowledge":
-        results = MusicMemoryManager.index_published_knowledge(force=force)
-        failed = [item for item in results if item.get("failed")]
-        chunks = sum(item.get("chunks", 0) for item in results)
-        text = f"سندهای بررسی‌شده: {len(results)}، قطعه‌های ساخته‌شده: {chunks}، سندهای ناموفق: {len(failed)}."
-        if failed:
-            messages.warning(request, text + " جزئیات خطا در خروجی دستور index_music_memory قابل مشاهده است.")
-        else:
-            messages.success(request, text)
+        try:
+            results = MusicMemoryManager.index_published_knowledge(force=force)
+            failed = [item for item in results if item.get("failed")]
+            chunks = sum(item.get("chunks", 0) for item in results)
+            text = f"سندهای بررسی‌شده: {len(results)}، قطعه‌های ساخته‌شده: {chunks}، سندهای ناموفق: {len(failed)}."
+            if failed:
+                messages.warning(request, text + " جزئیات خطا در خروجی دستور index_music_memory قابل مشاهده است.")
+            else:
+                messages.success(request, text)
+        except Exception as exc:
+            messages.error(request, f"ایندکس اسناد دانش انجام نشد: {type(exc).__name__}: {exc}")
     else:
         messages.error(request, "عملیات ایندکس نامعتبر است.")
     return redirect("music_memory_admin:dashboard")

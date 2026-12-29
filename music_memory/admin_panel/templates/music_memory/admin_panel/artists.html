@@ -1,0 +1,13 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}هنرمندان{% endblock %}
+{% block page_heading %}مدیریت هنرمندان{% endblock %}
+{% block content %}
+<div class="page-intro intro-with-action"><p>ایجاد و ویرایش پروفایل هنرمندان و مشاهده تعداد قطعه‌های منتشرشده مرتبط.</p><a class="button button-primary" href="{% url 'music_memory_admin:artist_create' %}">＋ افزودن هنرمند</a></div>
+<form method="get" class="filter-bar music-filter"><input type="search" name="q" value="{{ q }}" placeholder="جست‌وجو در نام یا زندگینامه هنرمند"><button class="button button-secondary" type="submit">جست‌وجو</button><a class="button button-ghost" href="{% url 'music_memory_admin:artists' %}">پاک‌کردن</a></form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>هنرمند</th><th>توضیحات</th><th>قطعه‌های منتشرشده</th><th>تاریخ ثبت</th><th>عملیات</th></tr></thead>
+<tbody>{% for artist in page_obj %}
+<tr><td><strong>{{ artist.name }}</strong>{% if artist.photo %}<span class="table-sub">تصویر پروفایل ثبت شده</span>{% endif %}</td><td>{{ artist.bio|truncatechars:90|default:'—' }}</td><td>{{ artist.published_song_count }}</td><td>{{ artist.created_at|date:'Y/m/d' }}</td><td><div class="row-actions"><a class="button button-outline button-small" href="{% url 'music_memory_admin:artist_edit' artist.pk %}">ویرایش</a><form method="post" action="{% url 'music_memory_admin:artist_delete' artist.pk %}" data-confirm="هنرمند حذف شود؟ قطعه‌ها باقی می‌مانند اما ارتباطشان با هنرمند حذف خواهد شد.">{% csrf_token %}<button class="button button-ghost button-small danger-button" type="submit">حذف</button></form></div></td></tr>
+{% empty %}<tr><td colspan="5"><div class="empty-state">هنرمندی ثبت نشده است.</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

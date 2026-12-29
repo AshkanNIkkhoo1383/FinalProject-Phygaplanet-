@@ -155,9 +155,10 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 
-# Discover assets stored in the Shop Memory admin-panel package.
+# Discover assets stored in the dedicated staff admin-panel packages.
 STATICFILES_DIRS = [
     BASE_DIR / 'shop_memory' / 'admin_panel' / 'static',
+    BASE_DIR / 'music_memory' / 'admin_panel' / 'static',
 ]
 
 

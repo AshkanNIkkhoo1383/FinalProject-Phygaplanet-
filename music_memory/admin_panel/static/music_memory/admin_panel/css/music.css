@@ -36,3 +36,33 @@
 .status-form{border-top:1px solid #eee6f2;padding-top:15px}.full-button{width:100%;margin-top:10px}
 @media(max-width:980px){.field-grid{grid-template-columns:1fr}.memory-meta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.admin-actions{display:grid}.admin-actions form,.admin-actions .button{width:100%}.memory-meta-grid{grid-template-columns:1fr 1fr}.music-filter select{flex:1 1 130px}}
+
+
+/* Dedicated DJ Austin admin panel refinements */
+.catalog-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.catalog-summary .tag{font-size:10px}
+.row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.row-actions form{margin:0}
+.cover-thumb{width:42px;height:42px;object-fit:cover;border-radius:9px;background:#f1edf5;border:1px solid #e8dfef}
+.list-search{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.list-search input{flex:1 1 250px}
+.form-note{padding:12px 14px;border:1px solid #e7d8f5;border-radius:12px;background:#fbf7ff;color:#62536e;font-size:12px;margin-bottom:16px}
+.form-note strong{color:#6335ae}
+.admin-actions .button{min-height:42px}
+.admin-actions .button-secondary{background:#b8e33f}
+.admin-actions .button-outline{background:#fff}
+.stat-card a,.stat-card{transition:transform .16s ease,box-shadow .16s ease}
+a.stat-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(23,19,31,.1)}
+.status-chip{white-space:nowrap}
+.table-wrap table{min-width:920px}
+.table-actions .button{white-space:nowrap}
+.music-welcome:after{content:"♫";position:absolute;left:8%;top:-22px;font-size:170px;opacity:.07;pointer-events:none}
+.music-welcome>*{position:relative;z-index:1}
+.transcript-message{overflow-wrap:anywhere}
+.form-field input[type=file]{max-width:100%}
+.help-text{line-height:1.8}
+@media(max-width:760px){
+  .music-filter input,.music-filter select{flex:1 1 100%}
+  .table-actions .row-actions{min-width:145px}
+  .music-admin-mini{margin-top:12px}
+}
