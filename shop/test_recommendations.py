@@ -62,6 +62,26 @@ class RecommendationServiceTests(TestCase):
             content_similarity(self.product_a, self.product_c),
         )
 
+    def test_product_type_and_category_alone_do_not_create_a_taste_match(self):
+        generic_a = Product.objects.create(
+            name="Generic Physical Album A",
+            product_type="album",
+            category=self.category,
+            status="published",
+            price=Decimal("700"),
+            stock_quantity=2,
+        )
+        generic_b = Product.objects.create(
+            name="Generic Physical Album B",
+            product_type="album",
+            category=self.category,
+            status="published",
+            price=Decimal("800"),
+            stock_quantity=2,
+        )
+
+        self.assertEqual(content_similarity(generic_a, generic_b), 0.0)
+
     def test_content_recommendations_exclude_the_source_product(self):
         results = get_content_recommendations(self.product_a, limit=4)
         result_ids = [item.pk for item in results]
