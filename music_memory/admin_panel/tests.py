@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.contrib.staticfiles import finders
 from django.template.loader import get_template
 from django.test import TestCase, SimpleTestCase
@@ -104,7 +105,7 @@ class MusicMemoryAdminPanelTests(TestCase):
         cls.album.artists.add(cls.artist)
         cls.song = Song.objects.create(
             title="Test Track",
-            audio_file="music/audio/admin-panel-test.mp3",
+            audio_file=ContentFile(b"test-audio-bytes", name="admin-panel-test.mp3"),
             status=Song.Status.PUBLISHED,
             rights_status=Song.RightsStatus.UNKNOWN,
             language_code="en",
@@ -167,6 +168,14 @@ class MusicMemoryAdminPanelTests(TestCase):
             description="A playlist for admin tests",
         )
         PlaylistSong.objects.create(playlist=cls.playlist, song=cls.song, position=1)
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            if getattr(cls, "song", None) and cls.song.audio_file:
+                cls.song.audio_file.delete(save=False)
+        finally:
+            super().tearDownClass()
 
     def setUp(self):
         self.client.force_login(self.staff_user)
