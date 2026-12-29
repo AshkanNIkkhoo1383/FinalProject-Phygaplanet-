@@ -54,6 +54,9 @@ class MusicServiceUtilityTests(SimpleTestCase):
         partial = _lexical_score("pink floyd", ["Pink artist, Floyd era"])
         self.assertGreater(exact, partial)
 
+    def test_lexical_score_does_not_match_inside_another_word(self):
+        self.assertEqual(_lexical_score("art", ["artist biography"]), 0.0)
+
     def test_split_text_validates_overlap(self):
         with self.assertRaises(ValueError):
             MusicIndexingService.split_text("some text", chunk_size=100, overlap=100)
