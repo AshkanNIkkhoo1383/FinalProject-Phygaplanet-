@@ -1,0 +1,89 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}آزمایش قطعه‌های پیش‌نویس{% endblock %}
+{% block page_heading %}آزمایشگاه جست‌وجوی DJ Austin{% endblock %}
+{% block content %}
+<div class="page-intro">
+  <div>
+    <p>این صفحه فقط برای اعضای Staff است. جست‌وجو روی حافظه‌های قطعه‌های Draft انجام می‌شود و نتیجه‌ها به کاربران عمومی نمایش داده نمی‌شوند.</p>
+  </div>
+</div>
+
+<div class="stats-grid compact-stats">
+  <div class="stat-card purple"><div class="stat-top"><span>قطعه‌های پیش‌نویس</span><span class="stat-icon">♫</span></div><strong>{{ draft_count }}</strong><small>در کاتالوگ آزمایشی</small></div>
+  <div class="stat-card teal"><div class="stat-top"><span>حافظه آماده</span><span class="stat-icon">◈</span></div><strong>{{ draft_ready_count }}</strong><small>دارای embedding قابل استفاده</small></div>
+  <div class="stat-card lime"><div class="stat-top"><span>ایندکس‌نشده</span><span class="stat-icon">⌁</span></div><strong>{{ draft_unindexed_count }}</strong><small>هنوز رکورد حافظه ندارند</small></div>
+</div>
+
+<section class="panel">
+  <div class="panel-heading">
+    <div><span class="section-kicker">DRAFT CATALOG SEARCH</span><h3>جست‌وجوی آزمایشی</h3></div>
+    <span class="tag">بدون انتشار عمومی</span>
+  </div>
+  <p class="muted-note">یک توصیف، نام هنرمند، سبک یا حال‌وهوا وارد کن. در صورت دسترس‌بودن مدل embedding، رتبه‌بندی ترکیبی معنایی و متنی انجام می‌شود؛ در غیر این صورت جست‌وجوی متنی به‌عنوان مسیر جایگزین استفاده می‌شود.</p>
+  <form method="get" class="filter-bar music-filter">
+    <input type="search" name="q" value="{{ query }}" maxlength="2500" placeholder="مثلاً موسیقی آرام برای مطالعه با پیانوی ملایم..." aria-label="عبارت جست‌وجو">
+    <button class="button button-primary" type="submit">جست‌وجو در Draftها</button>
+    <a class="button button-ghost" href="{% url 'music_memory_admin:draft_preview' %}">پاک‌کردن</a>
+  </form>
+
+  {% if embedding_warning %}
+    <div class="form-note">{{ embedding_warning }}</div>
+  {% endif %}
+
+  {% if query %}
+    <div class="catalog-summary">
+      <span class="tag">{{ results|length }} نتیجه</span>
+      {% if retrieval_mode %}<span class="tag">{{ retrieval_mode }}</span>{% endif %}
+      <span class="tag">فقط وضعیت Draft</span>
+    </div>
+    <div class="draft-preview-results">
+      {% for score, memory in results %}
+        <article class="draft-preview-result">
+          <div class="draft-preview-result-heading">
+            <div>
+              <strong>{{ memory.song.title }}</strong>
+              <div class="table-sub">
+                {% for artist in memory.song.artists.all %}{{ artist.name }}{% if not forloop.last %}، {% endif %}{% empty %}هنرمند نامشخص{% endfor %}
+                {% if memory.song.album %} · {{ memory.song.album.title }}{% endif %}
+              </div>
+            </div>
+            <span class="status-chip status-draft">پیش‌نویس</span>
+          </div>
+          <div class="catalog-summary">
+            {% for genre in memory.song.genres.all %}<span class="tag">{{ genre.name }}</span>{% endfor %}
+            <span class="tag">امتیاز رتبه‌بندی: {{ score|floatformat:4 }}</span>
+            <span class="tag">{{ memory.get_index_status_display }}</span>
+          </div>
+          {% if memory.summary %}
+            <p>{{ memory.summary|truncatechars:260 }}</p>
+          {% elif memory.song.description %}
+            <p>{{ memory.song.description|truncatechars:260 }}</p>
+          {% else %}
+            <p class="muted-note">برای این قطعه هنوز خلاصه یا توضیح متنی ثبت نشده است.</p>
+          {% endif %}
+          <a class="button button-outline button-small" href="{% url 'music_memory_admin:song_edit' memory.song.pk %}">ویرایش فراداده قطعه</a>
+        </article>
+      {% empty %}
+        <div class="empty-state">
+          <strong>نتیجه‌ای پیدا نشد.</strong>
+          {% if draft_count == 0 %}
+            <p>هنوز قطعه پیش‌نویسی در کاتالوگ وجود ندارد.</p>
+          {% elif draft_memory_count == 0 %}
+            <p>ابتدا از داشبورد گزینه «ایندکس پیش‌نویس‌ها برای آزمایش» را اجرا کن.</p>
+          {% else %}
+            <p>عبارت دیگری امتحان کن یا مطمئن شو متن قابل جست‌وجوی قطعه‌ها به‌روز است.</p>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="empty-state">
+      <strong>آماده آزمایش است.</strong>
+      <p>{{ draft_count }} قطعه Draft در کاتالوگ وجود دارد. برای جست‌وجو، عبارت موردنظرت را وارد کن.</p>
+      {% if draft_unindexed_count %}
+        <p>تعداد {{ draft_unindexed_count }} قطعه هنوز حافظه ندارد؛ ابتدا از داشبورد آن‌ها را ایندکس کن.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
