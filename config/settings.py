@@ -65,7 +65,10 @@ ROOT_URLCONF = 'config.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'shop_memory' / 'admin_panel' / 'templates'],
+        'DIRS': [
+            BASE_DIR / 'shop_memory' / 'admin_panel' / 'templates',
+            BASE_DIR / 'music_memory' / 'admin_panel' / 'templates',
+        ],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
