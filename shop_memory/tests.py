@@ -53,6 +53,14 @@ class ShopScopeGuardRegressionTests(SimpleTestCase):
             ShopScopeGuard._is_obvious_shop_request("یه ماگ آبی می‌خوام")
         )
 
+    def test_product_color_question_without_buy_word_is_still_shop_intent(self):
+        self.assertTrue(
+            ShopScopeGuard._is_obvious_shop_request("ماگ رنگ آبی")
+        )
+        self.assertTrue(
+            ShopScopeGuard._is_obvious_shop_request("ماگ آبی هست؟")
+        )
+
     def test_clear_merchandise_purchase_is_fast_pathed_to_shop(self):
         self.assertTrue(
             ShopScopeGuard._is_obvious_shop_request("قیمت ماگ گروه راک چنده؟")
