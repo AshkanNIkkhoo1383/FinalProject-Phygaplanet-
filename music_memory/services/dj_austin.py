@@ -139,27 +139,31 @@ Rules:
             }
 
         mood_context = MoodContextParser.parse(query)
+        retrieval_mode = "hybrid"
         try:
             query_vector = EmbeddingService.encode_query(query)
-            song_hits = MusicRetriever.search_songs(
-                query_vector,
-                top_k=6,
-                query_text=query,
-            )
-            knowledge_hits = MusicRetriever.search_knowledge(
-                query_vector,
-                top_k=4,
-                query_text=query,
-            )
         except EmbeddingServiceError:
-            return {
-                "status": "temporarily_unavailable",
-                "answer": "در حال حاضر موتور جستجوی موسیقی در دسترس نیست. لطفاً کمی بعد دوباره تلاش کن.",
-                "song_ids": [],
-                "recommendations": [],
-            }
+            # Dense retrieval is unavailable, but the indexed text can still
+            # provide useful lexical matches without a query embedding.
+            query_vector = []
+            retrieval_mode = "lexical_fallback"
+
+        song_hits = MusicRetriever.search_songs(
+            query_vector,
+            top_k=6,
+            query_text=query,
+        )
+        knowledge_hits = MusicRetriever.search_knowledge(
+            query_vector,
+            top_k=4,
+            query_text=query,
+        )
 
         has_profile_signal = cls._profile_has_signal(user)
+        has_listening_signal = MusicRecommendationService.has_personalization_signal(
+            user=user,
+            session_key=session_key,
+        )
         has_current_context = bool(mood_context.get("mood") or mood_context.get("activity"))
         recommendations = (
             MusicRecommendationService.recommend(
@@ -168,9 +172,27 @@ Rules:
                 limit=4,
                 mood_context=mood_context,
                 exclude_ids=[memory.song_id for _, memory in song_hits],
+                session_key=session_key,
             )
-            if has_profile_signal or has_current_context else []
+            if has_profile_signal or has_listening_signal or has_current_context else []
         )
+
+        if not song_hits and not knowledge_hits and not recommendations:
+            if retrieval_mode == "lexical_fallback":
+                return {
+                    "status": "temporarily_unavailable",
+                    "answer": "موتور جستجوی معنایی موقتاً در دسترس نیست و جستجوی متنی هم نتیجه‌ای پیدا نکرد. لطفاً کمی بعد دوباره تلاش کن.",
+                    "song_ids": [],
+                    "recommendations": [],
+                    "retrieval_mode": retrieval_mode,
+                }
+            return {
+                "status": "no_results",
+                "answer": "در فهرست فعلی آهنگ یا راهنمای مرتبطی پیدا نکردم. نام خواننده، سبک یا جزئیات بیشتری از آهنگ را بگو تا دقیق‌تر جست‌وجو کنم.",
+                "song_ids": [],
+                "recommendations": [],
+                "retrieval_mode": retrieval_mode,
+            }
 
         song_context = [cls._song_context(memory, score) for score, memory in song_hits]
         knowledge_context = [
@@ -235,7 +257,7 @@ Rules:
 
         try:
             response = MusicLLMClient.chat(messages)
-            status = "ok"
+            status = "degraded" if retrieval_mode == "lexical_fallback" else "ok"
         except MusicLLMError:
             status = "temporarily_unavailable"
             if ordered_ids:
@@ -250,4 +272,5 @@ Rules:
             "recommendations": recommendation_output,
             "retrieved_song_count": len(song_hits),
             "retrieved_knowledge_count": len(knowledge_hits),
+            "retrieval_mode": retrieval_mode,
         }
