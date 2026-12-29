@@ -20,7 +20,7 @@
       </div>
       <div class="filter-group category-filter-group">
         <h3>دسته‌بندی کالاها</h3>
-        <label class="filter-option category-option"><input type="radio" name="type" value="all" {% if selected_category == 'all' %}checked{% endif %} data-auto-submit><span>همه کالاها</span><small>{{ result_count|default:0 }}</small></label>
+        <label class="filter-option category-option"><input type="radio" name="type" value="all" {% if selected_category == 'all' %}checked{% endif %} data-auto-submit><span>همه کالاها</span><small>{{ all_count|default:0 }}</small></label>
         {% for category in catalog_categories %}
           <label class="filter-option category-option"><input type="radio" name="type" value="{{ category.slug }}" {% if selected_category == category.slug %}checked{% endif %} data-auto-submit><span class="category-option-copy"><b>{{ category.icon }}</b>{{ category.name }}</span><small>{{ category.count }}</small></label>
         {% endfor %}
