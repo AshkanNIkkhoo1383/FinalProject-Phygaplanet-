@@ -1,0 +1,74 @@
+{% extends "shop_ui/base.html" %}
+{% load static %}
+{% block title %}PhygaPlanet | سیاره‌ی شب‌های نئونی{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'shop_ui/css/site-home.css' %}?v=20261230-night-1">{% endblock %}
+{% block content %}
+<div class="night-home">
+  <section class="night-home-hero">
+    <div class="night-hero-stars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="night-moon" aria-hidden="true"><span></span></div>
+    <div class="night-hero-content">
+      <span class="night-eyebrow"><i></i> WELCOME TO PHYGAPLANET <i></i></span>
+      <h1>به دنیای خودت<br><em>خوش اومدی.</em></h1>
+      <p>موسیقی، یادگاری و هوش شخصی؛ همه در یک سیاره با حال‌وهوای تو.</p>
+      <div class="night-hero-actions">
+        <a class="night-button night-button-primary" href="{% url 'music:home' %}">کشف دنیای موسیقی <span>♫</span></a>
+        <a class="night-button night-button-ghost" href="{% url 'shop:home' %}">رفتن به فروشگاه <span>↗</span></a>
+      </div>
+      <div class="night-hero-caption"><span>LESS BUT ENOUGH</span><b>کمتر، اما هماهنگ‌تر.</b></div>
+    </div>
+    <div class="night-hero-orbit" aria-hidden="true">
+      <div class="night-orbit-ring night-orbit-ring-one"></div>
+      <div class="night-orbit-ring night-orbit-ring-two"></div>
+      <div class="night-orbit-core">♫</div>
+      <span class="orbit-spark orbit-spark-one">✦</span><span class="orbit-spark orbit-spark-two">✧</span>
+      <span class="orbit-label">YOUR<br>UNIVERSE</span>
+    </div>
+    <div class="night-skyline" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="night-hero-bottom"><span>PHYGAPLANET · YOUR WORLD, SMARTER</span><span>SCROLL TO EXPLORE ↓</span></div>
+  </section>
+
+  <section class="night-section night-artists-section" aria-labelledby="night-artists-title">
+    <div class="night-section-heading">
+      <div><span class="night-section-kicker">THE SOUNDTRACK OF YOUR NIGHT</span><h2 id="night-artists-title">چهره‌های موسیقی <em>سیاره</em></h2><p>هنرمندانی که در کتابخانه موسیقی PhygaPlanet حضور دارند.</p></div>
+      <a href="{% url 'music:artist_list' %}" class="night-section-link">همه هنرمندان <span>↗</span></a>
+    </div>
+    {% if featured_artists %}
+      <div class="night-artist-rail">
+        {% for artist in featured_artists %}
+          <a class="night-artist-card" href="{% url 'music:artist_detail' pk=artist.pk %}">
+            <div class="night-artist-art">
+              {% if artist.photo %}<img src="{{ artist.photo.url }}" alt="{{ artist.name }}" loading="lazy">{% else %}<span>{{ artist.name|first|upper }}</span>{% endif %}
+              <i>♫</i>
+            </div>
+            <div class="night-artist-copy"><strong>{{ artist.name }}</strong><small>{{ artist.published_song_count }} آهنگ در کتابخانه</small></div>
+            <span class="night-artist-arrow">↗</span>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="night-no-artists"><span>♫</span><strong>هنرمندان به‌زودی اینجا ظاهر می‌شوند.</strong><p>با انتشار آهنگ‌ها در کاتالوگ موسیقی، کارت‌های هنرمندان به‌صورت خودکار نمایش داده خواهند شد.</p><a href="{% url 'music:home' %}">رفتن به موسیقی ↗</a></div>
+    {% endif %}
+  </section>
+
+  <section class="night-section night-shortcuts-section" aria-labelledby="night-shortcuts-title">
+    <div class="night-section-heading">
+      <div><span class="night-section-kicker">PICK YOUR DESTINATION</span><h2 id="night-shortcuts-title">امشب کجا <em>می‌ریم؟</em></h2><p>یک مسیر انتخاب کن و وارد بخش مورد علاقه‌ات شو.</p></div>
+    </div>
+    <div class="night-shortcut-grid">
+      <a class="night-shortcut-card shortcut-music" href="{% url 'music:home' %}"><span class="night-shortcut-emoji">🎧</span><strong>دنیای موسیقی</strong><small>MUSIC UNIVERSE</small><i>↗</i></a>
+      <a class="night-shortcut-card shortcut-shop" href="{% url 'shop:home' %}"><span class="night-shortcut-emoji">🛍️</span><strong>فروشگاه یادگاری</strong><small>LESS BUT ENOUGH</small><i>↗</i></a>
+      <a class="night-shortcut-card shortcut-austin" href="{% url 'music_memory:chat' %}"><span class="night-shortcut-emoji">🎙️</span><strong>گپ با DJ Austin</strong><small>YOUR MUSIC MEMORY</small><i>↗</i></a>
+      <a class="night-shortcut-card shortcut-mike" href="{% url 'mike_chat:page' %}"><span class="night-shortcut-emoji">🤖</span><strong>راهنمای خرید Mike</strong><small>SHOP ASSISTANT</small><i>↗</i></a>
+      <a class="night-shortcut-card shortcut-profile" href="{% if user.is_authenticated %}{% url 'accounts:profile' %}{% else %}{% url 'accounts:login' %}{% endif %}"><span class="night-shortcut-emoji">👤</span><strong>پروفایل من</strong><small>YOUR PERSONAL SPACE</small><i>↗</i></a>
+      <a class="night-shortcut-card shortcut-orders" href="{% if user.is_authenticated %}{% url 'orders:my_orders' %}{% else %}{% url 'accounts:login' %}{% endif %}"><span class="night-shortcut-emoji">📦</span><strong>سفارش‌های من</strong><small>ORDER TRACKING</small><i>↗</i></a>
+    </div>
+  </section>
+
+  <section class="night-manifesto">
+    <div class="night-manifesto-disc" aria-hidden="true">♫</div>
+    <div><span class="night-section-kicker">THE PHYGAPLANET PHILOSOPHY</span><h2>کم، ولی <em>کافی.</em></h2><p>قرار نیست در دریایی از انتخاب‌ها گم شوی؛ قرار است چیزهایی را پیدا کنی که واقعاً به دنیای تو نزدیک‌اند.</p></div>
+    <a href="{% url 'shop:home' %}">شروع یک کشف تازه <span>←</span></a>
+  </section>
+</div>
+{% endblock %}
