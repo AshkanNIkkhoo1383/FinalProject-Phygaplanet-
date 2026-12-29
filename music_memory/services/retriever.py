@@ -186,8 +186,10 @@ class MusicRetriever:
         filters = filters if isinstance(filters, dict) else {}
         current_model = EmbeddingService.model_name()
         queryset = MusicSongMemory.objects.filter(
-            index_status=MusicSongMemory.IndexStatus.READY,
-            embedding_model=current_model,
+            index_status__in=[
+                MusicSongMemory.IndexStatus.READY,
+                MusicSongMemory.IndexStatus.FAILED,
+            ],
             song__status="published",
         ).select_related("song", "song__album").prefetch_related(
             "song__artists", "song__genres"
@@ -204,7 +206,14 @@ class MusicRetriever:
             top_k,
         )
         candidates = list(queryset.order_by("pk")[:candidate_limit])
-        dense = _rank_dense(query_vector, candidates, threshold)
+        dense_candidates = [
+            memory for memory in candidates
+            if (
+                memory.index_status == MusicSongMemory.IndexStatus.READY
+                and memory.embedding_model == current_model
+            )
+        ]
+        dense = _rank_dense(query_vector, dense_candidates, threshold)
         dense_objects = [memory for _, memory in dense[:max(top_k * 4, 20)]]
 
         lexical_objects = []
@@ -250,7 +259,6 @@ class MusicRetriever:
         current_model = EmbeddingService.model_name()
         queryset = MusicKnowledgeChunk.objects.filter(
             is_embedded=True,
-            embedding_model=current_model,
             document__status=MusicKnowledgeDocument.Status.PUBLISHED,
         ).select_related("document")
         candidate_limit = cls._candidate_limit(
@@ -258,7 +266,11 @@ class MusicRetriever:
             top_k,
         )
         candidates = list(queryset.order_by("pk")[:candidate_limit])
-        dense = _rank_dense(query_vector, candidates, threshold)
+        dense_candidates = [
+            chunk for chunk in candidates
+            if chunk.embedding_model == current_model
+        ]
+        dense = _rank_dense(query_vector, dense_candidates, threshold)
         dense_objects = [chunk for _, chunk in dense[:max(top_k * 4, 20)]]
 
         lexical_objects = []
