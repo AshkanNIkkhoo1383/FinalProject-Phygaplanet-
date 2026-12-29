@@ -3,6 +3,8 @@ from decimal import Decimal
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.contrib.staticfiles import finders
+from django.template.loader import get_template
 from django.core.exceptions import ImproperlyConfigured
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.contrib.sessions.backends.db import SessionStore
@@ -247,6 +249,18 @@ class OrdersAdminPanelTests(TestCase):
             status=Order.Status.PENDING_PAYMENT,
             payment_status=Order.PaymentStatus.PENDING,
         )
+
+
+    def test_orders_admin_templates_and_stylesheet_are_discoverable(self):
+        for template_name in (
+            "orders/admin_panel/base.html",
+            "orders/admin_panel/dashboard.html",
+            "orders/admin_panel/order_list.html",
+            "orders/admin_panel/order_detail.html",
+        ):
+            with self.subTest(template=template_name):
+                self.assertIsNotNone(get_template(template_name))
+        self.assertIsNotNone(finders.find("orders/css/orders-admin.css"))
 
     def test_staff_can_open_orders_dashboard_list_and_detail(self):
         self.client.force_login(self.staff_user)
