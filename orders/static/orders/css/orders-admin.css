@@ -130,3 +130,96 @@ body.orders-admin { margin: 0; min-height: 100vh; color: var(--oa-ink); backgrou
 @media(max-width:700px) { .oa-shell { display: block; }.oa-sidebar { position: fixed; right: 0; top: 0; width: 275px; transform: translateX(105%); transition: transform .2s ease; box-shadow: -10px 0 30px rgba(0,0,0,.4); }.oa-sidebar.open { transform: translateX(0); }.oa-main { padding: 13px; }.oa-mobile-menu { display: inline-flex; }.oa-topbar { justify-content: flex-start; }.oa-user { margin-right: auto; }.oa-user>span:last-child { display: none; }.oa-hero { min-height: 175px; padding: 20px; }.oa-hero-art { flex-basis: 90px; width: 90px; height: 83px; }.oa-hero-art span { font-size: 30px; }.oa-hero-art b { font-size: 6px; }.oa-stats-grid { gap: 8px; }.oa-stat { gap: 8px; padding: 11px 9px; }.oa-stat-icon { flex-basis: 30px; width: 30px; height: 30px; font-size: 14px; }.oa-stat small { font-size: 8px; }.oa-stat strong { font-size: 19px; }.oa-stat-note { display: none; }.oa-page-intro,.oa-detail-heading { align-items: flex-start; flex-direction: column; }.oa-filter-form { grid-template-columns: 1fr; }.oa-search-field { grid-column: auto; }.oa-filter-form .oa-primary { width: 100%; }.oa-filter-form .oa-reset { justify-self: center; }.oa-delivery-grid { grid-template-columns: 1fr; }.oa-delivery-grid .wide { grid-column: auto; }.oa-footer { flex-wrap: wrap; }.oa-panel { padding: 14px; } }
 @media(max-width:430px) { .oa-hero-inner { align-items: flex-start; }.oa-hero-art { flex-basis: 70px; width: 70px; height: 68px; }.oa-hero-art span { font-size: 24px; }.oa-hero h2 { font-size: 22px; }.oa-stats-grid { grid-template-columns: 1fr 1fr; }.oa-stat { min-height: 64px; }.oa-stat strong { font-size: 18px; } }
 @media(prefers-reduced-motion: reduce) { .oa-hero-art,.oa-orbit-one,.oa-orbit-two { animation: none!important; transition: none!important; } }
+
+
+/* Scoped neon skin for Django's native Orders admin. */
+body.app-orders {
+  --primary: #171126; --secondary: #211633; --accent: #35edff;
+  --primary-fg: #f7efff; --body-bg: #090615; --body-fg: #f7efff;
+  --header-color: #f7efff; --header-branding-color: #35edff; --header-bg: #100a20;
+  --breadcrumbs-bg: #171126; --breadcrumbs-fg: #d7cce3; --link-fg: #35edff;
+  --link-hover-color: #ff3f9f; --hairline-color: rgba(192,154,255,.2);
+  --border-color: rgba(192,154,255,.2); --button-bg: #b65cff;
+  --button-hover-bg: #9c45e6; --default-button-bg: #ff3f9f;
+  --default-button-hover-bg: #e8328c; --delete-button-bg: #d52d79;
+  --delete-button-hover-bg: #b92367;
+}
+body.app-orders, body.app-orders #container, body.app-orders #content,
+body.app-orders #content-main, body.app-orders #content-related {
+  color: #f7efff; background: #090615;
+}
+body.app-orders #header { background: #100a20; border-bottom: 1px solid rgba(53,237,255,.2); }
+body.app-orders #branding h1, body.app-orders #branding h1 a:link,
+body.app-orders #branding h1 a:visited { color: #35edff; font-weight: 900; }
+body.app-orders #user-tools { color: #c5b7d8; }
+body.app-orders #user-tools a, body.app-orders div.breadcrumbs a { color: #35edff; }
+body.app-orders div.breadcrumbs { color: #d7cce3; background: #171126; border-bottom: 1px solid rgba(192,154,255,.16); }
+body.app-orders #content h1, body.app-orders #content h2, body.app-orders #content h3 { color: #fff; }
+body.app-orders .module, body.app-orders .inline-group, body.app-orders .submit-row,
+body.app-orders .form-row, body.app-orders #changelist, body.app-orders #changelist-filter {
+  color: #f7efff; border: 1px solid rgba(192,154,255,.2); border-radius: 12px;
+  background: linear-gradient(145deg,#171126,#100b20); box-shadow: 0 10px 24px rgba(0,0,0,.2);
+}
+body.app-orders .module h2, body.app-orders .module caption, body.app-orders .inline-group h2 {
+  color: #fff; background: #211633;
+}
+body.app-orders .module table th, body.app-orders .module table td,
+body.app-orders #changelist table th, body.app-orders #changelist table td {
+  border-color: rgba(192,154,255,.13);
+}
+body.app-orders #changelist table thead th { color: #c8bad8; background: rgba(53,237,255,.06); }
+body.app-orders #changelist table tbody tr { background: transparent; }
+body.app-orders #changelist table tbody tr:hover { background: rgba(53,237,255,.05); }
+body.app-orders #changelist table tbody th, body.app-orders #changelist table tbody td { color: #e8def1; }
+body.app-orders #changelist-filter h2 { color: #fff; background: #211633; }
+body.app-orders #changelist-filter li.selected a, body.app-orders #changelist-filter a,
+body.app-orders .paginator, body.app-orders .paginator a { color: #35edff; }
+body.app-orders input, body.app-orders select, body.app-orders textarea,
+body.app-orders .vTextField, body.app-orders .vLargeTextField {
+  color: #fff; border: 1px solid rgba(192,154,255,.25); border-radius: 8px; background: #100b20;
+}
+body.app-orders select option { color: #fff; background: #171126; }
+body.app-orders input:focus, body.app-orders select:focus, body.app-orders textarea:focus {
+  border-color: #35edff; box-shadow: 0 0 0 3px rgba(53,237,255,.1);
+}
+body.app-orders label, body.app-orders .form-row label, body.app-orders .aligned label { color: #ddd1e9; }
+body.app-orders .help, body.app-orders .helptext, body.app-orders .quiet,
+body.app-orders .form-row .help { color: #a99bbd; }
+body.app-orders .button, body.app-orders input[type=submit], body.app-orders input[type=button],
+body.app-orders .submit-row input, body.app-orders a.button, body.app-orders .object-tools a {
+  border: 0; border-radius: 9px; color: #fff; font-family: inherit; font-weight: 800;
+}
+body.app-orders .button.default, body.app-orders input[type=submit].default,
+body.app-orders .submit-row input.default { color: #fff; background: linear-gradient(110deg,#ff3f9f,#9149df); }
+body.app-orders .deletelink { color: #ff9fca!important; }
+body.app-orders .submit-row { background: #171126; }
+body.app-orders .messagelist li { border-radius: 9px; }
+body.app-orders .messagelist li.success { color: #e4ffb4; background: rgba(196,255,77,.12); }
+body.app-orders .messagelist li.error { color: #ffc0dc; background: rgba(255,63,159,.12); }
+body.app-orders .order-admin-subtle { color: #a99bbd; font-size: 11px; }
+body.app-orders .order-admin-amount { color: #fff; white-space: nowrap; }
+body.app-orders .order-admin-amount small { color: #a99bbd; font-weight: 500; }
+body.app-orders .order-admin-badge {
+  display: inline-flex; align-items: center; padding: 4px 9px;
+  border: 1px solid rgba(53,237,255,.25); border-radius: 99px;
+  color: #35edff; background: rgba(53,237,255,.07); font-size: 10px; font-weight: 800; white-space: nowrap;
+}
+body.app-orders .order-admin-status-pending_payment,
+body.app-orders .order-admin-payment-pending { color: #ffe66d; border-color: rgba(255,230,109,.3); background: rgba(255,230,109,.07); }
+body.app-orders .order-admin-status-processing,
+body.app-orders .order-admin-status-preparing { color: #d5b1ff; border-color: rgba(182,92,255,.32); background: rgba(182,92,255,.08); }
+body.app-orders .order-admin-status-delivered,
+body.app-orders .order-admin-payment-paid { color: #c4ff4d; border-color: rgba(196,255,77,.3); background: rgba(196,255,77,.07); }
+body.app-orders .order-admin-status-cancelled,
+body.app-orders .order-admin-payment-failed,
+body.app-orders .order-admin-payment-refunded { color: #ff9fca; border-color: rgba(255,63,159,.3); background: rgba(255,63,159,.07); }
+body.app-orders .object-tools a { background: #b65cff; }
+body.app-orders .object-tools a:hover { background: #9149df; }
+body.app-orders #toolbar { border: 1px solid rgba(192,154,255,.18); border-radius: 10px; background: #171126; }
+body.app-orders #toolbar form input[type=submit] { background: #35edff; color: #090615; }
+body.app-orders .selector-chosen h2 { background: #211633; }
+body.app-orders .selector select { min-height: 170px; }
+@media(max-width: 767px) {
+  body.app-orders #content { padding: 12px; }
+  body.app-orders #changelist-filter { float: none; width: auto; margin: 12px 0; }
+}
