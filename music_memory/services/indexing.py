@@ -218,10 +218,12 @@ class MusicIndexingService:
         try:
             vectors = EmbeddingService.encode_documents(parts) if parts else []
         except Exception:
-            if existing:
-                # No status field exists on the document itself. Disable stale chunks
-                # so the retriever cannot answer from an outdated document revision.
+            if existing and [item.content for item in existing] != parts:
+                # A changed document must not be answered from stale chunks.
                 document.chunks.all().update(is_embedded=False)
+            # If the text is unchanged, retain its previous vectors for lexical
+            # retrieval. The retriever separately excludes old-model vectors from
+            # dense ranking, so this does not mix incompatible embedding spaces.
             raise
         replacement = [
             MusicKnowledgeChunk(
