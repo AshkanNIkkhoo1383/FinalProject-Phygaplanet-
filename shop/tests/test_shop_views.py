@@ -1,9 +1,10 @@
 from decimal import Decimal
 
+from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 
-from shop.models import Category, Product
+from shop.models import Category, Product, ProductInteraction
 
 
 class ShopPageTests(TestCase):
@@ -24,6 +25,35 @@ class ShopPageTests(TestCase):
         response = self.client.get(reverse("shop:home"))
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "فروشگاه")
+
+    def test_guest_home_uses_the_current_session_recommendation_profile(self):
+        candidate = Product.objects.create(
+            name="Another Test Album",
+            product_type="album",
+            category=self.category,
+            status="published",
+            price=Decimal("950000"),
+            stock_quantity=3,
+        )
+        session = self.client.session
+        session["recommendation_test"] = True
+        session.save()
+        session_key = session.session_key
+        self.client.cookies[settings.SESSION_COOKIE_NAME] = session_key
+
+        ProductInteraction.objects.create(
+            user=None,
+            product=self.product,
+            event_type="view",
+            source="direct",
+            session_key=session_key,
+        )
+
+        response = self.client.get(reverse("shop:home"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, candidate.name)
+        self.assertContains(response, "پیشنهاد شخصی")
 
     def test_product_detail_records_view_interaction(self):
         response = self.client.get(reverse("shop:product_detail", kwargs={"slug": self.product.slug}))
