@@ -149,8 +149,8 @@ def product_list(request):
                 + F("view_count") * 2
             )
         ).order_by(
-            "-popularity_score",
             "-recommendation_activity",
+            "-popularity_score",
             "-created_at",
         )
 
