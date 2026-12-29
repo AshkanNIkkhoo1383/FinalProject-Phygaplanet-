@@ -121,67 +121,67 @@ class Command(BaseCommand):
                 raise CommandError("هیچ ردیفی برای ورود پیدا نشد.")
 
         with suspend_product_memory_sync():
-                for line_number, row in enumerate(rows, start=2):
-                    sku = (row.get("sku") or "").strip()
-                    if not sku:
-                        raise CommandError(f"ردیف {line_number}: SKU خالی است.")
-                    if sku in seen_skus:
-                        raise CommandError(f"ردیف {line_number}: SKU تکراری در فایل: {sku}")
-                    seen_skus.add(sku)
-    
-                    if row.get("product_type") not in {
-                        "album", "poster", "mug", "tshirt", "hoodie", "keychain",
-                        "sticker", "vinyl", "tote_bag", "collectible", "other",
-                    }:
-                        raise CommandError(f"ردیف {line_number}: product_type نامعتبر است.")
-                    if row.get("status") not in {"draft", "published", "archived"}:
-                        raise CommandError(f"ردیف {line_number}: status نامعتبر است.")
-    
-                    category_name = (row.get("category_name") or "").strip()
-                    category_slug = (row.get("category_slug") or "").strip()
-                    if not category_name or not category_slug:
-                        raise CommandError(f"ردیف {line_number}: مشخصات دسته‌بندی ناقص است.")
-    
-                    defaults = {}
-                    for field in PRODUCT_FIELDS:
-                        defaults[field] = parse_value(field, row.get(field), line_number)
-                    defaults["created_by"] = None
-    
-                    price = defaults["price"]
-                    sale_price = defaults["sale_price"]
-                    if price is None or price < 0:
-                        raise CommandError(f"ردیف {line_number}: قیمت پایه معتبر نیست.")
-                    if sale_price is not None and sale_price >= price:
-                        raise CommandError(f"ردیف {line_number}: sale_price باید از price کمتر باشد.")
-    
-                    if options["dry_run"]:
-                        continue
-    
-                    try:
-                        with transaction.atomic():
-                            category, _ = Category.objects.get_or_create(
-                                name=category_name,
-                                defaults={
-                                    "slug": category_slug,
-                                    "description": row.get("category_description", ""),
-                                    "is_active": True,
-                                },
-                            )
-                            if not category.is_active:
-                                category.is_active = True
-                                category.save(update_fields=["is_active"])
-                            defaults["category"] = category
-                            product, was_created = Product.objects.update_or_create(
-                                sku=sku,
-                                defaults=defaults,
-                            )
-                            changed_product_ids.append(product.pk)
-                            if was_created:
-                                created += 1
-                            else:
-                                updated += 1
-                    except Exception as exc:
-                        raise CommandError(f"خطا هنگام ورود ردیف {line_number} با SKU={sku}: {exc}") from exc
+            for line_number, row in enumerate(rows, start=2):
+                sku = (row.get("sku") or "").strip()
+                if not sku:
+                    raise CommandError(f"ردیف {line_number}: SKU خالی است.")
+                if sku in seen_skus:
+                    raise CommandError(f"ردیف {line_number}: SKU تکراری در فایل: {sku}")
+                seen_skus.add(sku)
+
+                if row.get("product_type") not in {
+                    "album", "poster", "mug", "tshirt", "hoodie", "keychain",
+                    "sticker", "vinyl", "tote_bag", "collectible", "other",
+                }:
+                    raise CommandError(f"ردیف {line_number}: product_type نامعتبر است.")
+                if row.get("status") not in {"draft", "published", "archived"}:
+                    raise CommandError(f"ردیف {line_number}: status نامعتبر است.")
+
+                category_name = (row.get("category_name") or "").strip()
+                category_slug = (row.get("category_slug") or "").strip()
+                if not category_name or not category_slug:
+                    raise CommandError(f"ردیف {line_number}: مشخصات دسته‌بندی ناقص است.")
+
+                defaults = {}
+                for field in PRODUCT_FIELDS:
+                    defaults[field] = parse_value(field, row.get(field), line_number)
+                defaults["created_by"] = None
+
+                price = defaults["price"]
+                sale_price = defaults["sale_price"]
+                if price is None or price < 0:
+                    raise CommandError(f"ردیف {line_number}: قیمت پایه معتبر نیست.")
+                if sale_price is not None and sale_price >= price:
+                    raise CommandError(f"ردیف {line_number}: sale_price باید از price کمتر باشد.")
+
+                if options["dry_run"]:
+                    continue
+
+                try:
+                    with transaction.atomic():
+                        category, _ = Category.objects.get_or_create(
+                            name=category_name,
+                            defaults={
+                                "slug": category_slug,
+                                "description": row.get("category_description", ""),
+                                "is_active": True,
+                            },
+                        )
+                        if not category.is_active:
+                            category.is_active = True
+                            category.save(update_fields=["is_active"])
+                        defaults["category"] = category
+                        product, was_created = Product.objects.update_or_create(
+                            sku=sku,
+                            defaults=defaults,
+                        )
+                        changed_product_ids.append(product.pk)
+                        if was_created:
+                            created += 1
+                        else:
+                            updated += 1
+                except Exception as exc:
+                    raise CommandError(f"خطا هنگام ورود ردیف {line_number} با SKU={sku}: {exc}") from exc
 
         if options["dry_run"]:
             self.stdout.write(self.style.SUCCESS(
