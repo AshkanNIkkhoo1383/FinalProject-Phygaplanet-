@@ -5,7 +5,10 @@ from django.test import SimpleTestCase, TestCase
 
 from music.models import Artist, Genre, Song
 from music.models_extra import MusicInteraction
-from ..models import MusicSongMemory, MusicKnowledgeDocument, MusicKnowledgeChunk
+from ..models import (
+    MusicSongMemory, MusicKnowledgeDocument, MusicKnowledgeChunk,
+    MusicHumanHandoffRequest,
+)
 from .dj_austin import DJAustinRAG
 from .embeddings import EmbeddingService
 from .exceptions import EmbeddingServiceError
@@ -336,3 +339,25 @@ class DJGuestPersonalizationIntegrationTests(MusicMemoryDatabaseTestMixin, TestC
             if item["song_id"] == matching.pk
         )
         self.assertEqual(matching_result["match_score"], 100)
+
+
+
+class DJAustinHandoffIntegrationTests(TestCase):
+    def test_copyright_question_creates_a_rights_handoff_without_calling_llm(self):
+        with patch("music_memory.services.dj_austin.MusicLLMClient.chat") as llm_chat:
+            result = DJAustinRAG.answer(
+                query="درباره حق نشر این آهنگ سؤال دارم",
+                user=None,
+                history=[],
+                session_key="copyright-handoff-session",
+            )
+
+        self.assertEqual(result["status"], "human_handoff")
+        self.assertTrue(result["handoff_id"])
+        handoff = MusicHumanHandoffRequest.objects.get(
+            reference_id=result["handoff_id"]
+        )
+        self.assertEqual(handoff.reason, MusicHumanHandoffRequest.Reason.RIGHTS)
+        self.assertEqual(handoff.status, MusicHumanHandoffRequest.Status.PENDING)
+        self.assertEqual(handoff.session_key, "copyright-handoff-session")
+        llm_chat.assert_not_called()
