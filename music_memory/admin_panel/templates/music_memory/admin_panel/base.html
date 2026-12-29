@@ -23,6 +23,7 @@
     <nav class="nav-menu" aria-label="منوی مدیریت موسیقی">
       <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'music_memory_admin:dashboard' %}"><span>▦</span> نمای کلی</a>
       <a class="nav-link {% if request.resolver_match.url_name in 'songs song_create song_edit song_reindex' %}active{% endif %}" href="{% url 'music_memory_admin:songs' %}"><span>♫</span> قطعه‌های موسیقی</a>
+      <a class="nav-link {% if request.resolver_match.url_name == 'draft_preview' %}active{% endif %}" href="{% url 'music_memory_admin:draft_preview' %}"><span>⌕</span> آزمایش قطعه‌های پیش‌نویس</a>
       <a class="nav-link {% if 'artist' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'music_memory_admin:artists' %}"><span>♟</span> هنرمندان</a>
       <a class="nav-link {% if 'album' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'music_memory_admin:albums' %}"><span>▣</span> آلبوم‌ها</a>
       <a class="nav-link {% if 'genre' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'music_memory_admin:genres' %}"><span>◉</span> سبک‌ها</a>
