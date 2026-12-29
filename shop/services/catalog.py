@@ -18,7 +18,7 @@ UI_TYPE_MAP = {
     "collectible": ("collectible",),
     "other": ("other",),
     # Backward compatibility for links created by the previous catalogue UI.
-    "memorabilia": ("keychain", "sticker", "tote_bag", "collectible", "other"),
+    "memorabilia": ("tshirt", "hoodie", "keychain", "sticker", "tote_bag", "collectible", "other"),
 }
 
 UI_CATEGORIES = (
