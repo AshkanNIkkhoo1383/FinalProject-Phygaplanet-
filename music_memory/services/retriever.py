@@ -104,7 +104,7 @@ def _lexical_score(query, fields):
     if not normalized_fields:
         return 0.0
     field_tokens = [set(value.split()) for value in normalized_fields]
-    phrase_pattern = r"(?<!\\w)" + re.escape(query_norm) + r"(?!\\w)"
+    phrase_pattern = r"(?<!\w)" + re.escape(query_norm) + r"(?!\w)"
     full_phrase = any(re.search(phrase_pattern, value) for value in normalized_fields)
     unique_tokens = set(tokens)
     matched = sum(
