@@ -1,54 +1,37 @@
-
-{% extends "accounts/base_auth.html" %}
-
-{% block title %}ثبت‌نام | PhygaPlanet{% endblock %}
-
+{% extends "shop_ui/base.html" %}
+{% load static %}
+{% block title %}ساخت حساب | PhygaPlanet{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'accounts/css/auth-neon.css' %}?v=20261230-night-1">{% endblock %}
 {% block content %}
-
-<div class="form-heading">
-    <span class="form-label">CREATE YOUR ACCOUNT</span>
-    <h2>به دنیای خودت خوش آمدی!</h2>
-    <p>حساب خودت را بساز و تجربه شخصی‌ات را شروع کن.</p>
-</div>
-
-<form method="post" class="auth-form">
-    {% csrf_token %}
-
-    {% for field in form %}
-        <div class="form-group">
-
-            <label for="{{ field.id_for_label }}">
-                {{ field.label }}
-            </label>
-
-            {{ field }}
-
-            {% if field.help_text %}
-                <div class="help-text">{{ field.help_text|safe }}</div>
-            {% endif %}
-
-            {% for error in field.errors %}
-                <div class="field-error">{{ error }}</div>
-            {% endfor %}
-
-        </div>
-    {% endfor %}
+<section class="account-auth-page account-auth-page--register">
+  <div class="account-auth-stars" aria-hidden="true"><span>✦</span><span>♫</span><span>✧</span></div>
+  <div class="account-auth-card">
+    <div class="account-auth-emblem" aria-hidden="true">✦</div>
+    <span class="account-auth-kicker">CREATE YOUR SPACE · JOIN THE PLANET</span>
+    <h1>جای تو اینجا <em>خالی بود.</em></h1>
+    <p class="account-auth-lead">حسابت را بساز تا سلیقه‌ات را بشناسیم و تجربه‌ای شخصی‌تر از موسیقی و یادگاری‌ها داشته باشی.</p>
 
     {% if form.non_field_errors %}
-        <div class="field-error">
-            {{ form.non_field_errors }}
-        </div>
+      <div class="account-auth-error" role="alert">{{ form.non_field_errors }}</div>
     {% endif %}
 
-    <button type="submit" class="primary-button">
-        ساخت حساب کاربری
-        <span>←</span>
-    </button>
-</form>
+    <form method="post" class="account-auth-form account-auth-form--grid">
+      {% csrf_token %}
+      {% for field in form %}
+        <div class="account-auth-field{% if field.help_text %} account-auth-field--help{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="account-auth-help">{{ field.help_text|safe }}</div>{% endif %}
+          {% for error in field.errors %}<span class="account-auth-field-error">{{ error }}</span>{% endfor %}
+        </div>
+      {% endfor %}
+      <button type="submit" class="account-auth-submit account-auth-submit--wide">ساخت حساب کاربری <span>←</span></button>
+    </form>
 
-<div class="auth-switch">
-    قبلاً حساب ساخته‌ای؟
-    <a href="{% url 'accounts:login' %}">وارد شو</a>
-</div>
-
+    <div class="account-auth-switch">قبلاً حساب ساخته‌ای؟
+      <a href="{% url 'accounts:login' %}">وارد حساب شو</a>
+    </div>
+    <a class="account-auth-home-link" href="{% url 'site_home' %}">بازگشت به خانه اصلی ↗</a>
+  </div>
+</section>
 {% endblock %}
