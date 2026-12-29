@@ -216,6 +216,7 @@ def product_list(request):
         "products": products,
         "page_obj": page_obj,
         "result_count": paginator.count,
+        "all_count": base_queryset.count(),
         "selected_category": selected_category,
         "selected_category_label": selected_category_label,
         "catalog_categories": catalog_categories,
