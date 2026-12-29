@@ -9,8 +9,10 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 
+from shop.views import site_home
+
 urlpatterns = [
-    path("", __import__("shop.views", fromlist=["site_home"]).site_home, name="site_home"),
+    path("", site_home, name="site_home"),
     path("admin/", admin.site.urls),
     path("staff/shop-memory/", include("shop_memory.admin_panel.urls")),
     path("staff/music-memory/", include("music_memory.admin_panel.urls")),
