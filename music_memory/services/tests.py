@@ -4,7 +4,7 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 
-from shared.conversation_intents import classify_smalltalk
+from shared.conversation_intents import classify_smalltalk, smalltalk_reply
 
 from music.models import Artist, Genre, Song
 from music.models_extra import MusicInteraction
@@ -562,4 +562,20 @@ class DJAustinSmalltalkRegressionTests(SimpleTestCase):
             MusicScopeGuard.classify("چی گوش کنم؟")["decision"],
             "in_scope",
         )
+
+    def test_persian_replies_are_selected_for_persian_greeting(self):
+        intent = classify_smalltalk("سلام آستین، خوبی؟")
+        self.assertEqual(intent, "wellbeing")
+        self.assertIn("سلام", smalltalk_reply(intent, "dj_austin", "سلام آستین، خوبی؟"))
+
+    def test_english_greeting_receives_english_reply(self):
+        intent = classify_smalltalk("Hi Austin, how are you?")
+        self.assertEqual(intent, "wellbeing")
+        reply = smalltalk_reply(intent, "dj_austin", "Hi Austin, how are you?")
+        self.assertIn("I'm great", reply)
+        self.assertNotIn("سلام", reply)
+
+    def test_smalltalk_does_not_consume_a_merch_or_music_request(self):
+        self.assertIsNone(classify_smalltalk("سلام، یه آهنگ آروم معرفی کن"))
+        self.assertIsNone(classify_smalltalk("سلام، یه ماگ آبی می‌خوام"))
 
