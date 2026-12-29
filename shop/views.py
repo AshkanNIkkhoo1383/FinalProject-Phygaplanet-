@@ -16,7 +16,7 @@ from django.views.decorators.http import require_GET, require_POST, require_http
 
 from .forms import CheckoutForm, ProductReviewForm
 from .models import Product, ProductInteraction, ProductReview
-from .services.catalog import UI_TYPE_MAP, product_to_ui, published_products
+from .services.catalog import UI_CATEGORIES, UI_TYPE_MAP, product_to_ui, published_products
 from .services.checkout import (
     CartValidationError,
     build_validated_cart,
@@ -98,7 +98,9 @@ def shop_home(request):
 
 @require_GET
 def product_list(request):
-    queryset = published_products()
+    """Render a fully server-filtered catalogue with stable pagination."""
+    base_queryset = published_products()
+    queryset = base_queryset
 
     query = (request.GET.get("q") or "").strip()[:120]
     if query:
@@ -118,22 +120,30 @@ def product_list(request):
     else:
         selected_category = "all"
 
-    if request.GET.get("available") in ("1", "true", "yes"):
+    selected_available = request.GET.get("available") in ("1", "true", "yes")
+    if selected_available:
         queryset = queryset.filter(Q(stock_quantity__gt=0) | Q(allow_backorder=True))
 
-    # max_price is understood as toman in the UI; Product.price is stored in the currency
-    # defined by Product.currency_code (IRR is divided by 10 for toman display by default).
-    max_price = request.GET.get("max_price")
-    if max_price:
+    # The UI accepts Toman. Product prices are stored in their original currency;
+    # the current shop convention converts IRR to Toman through this divisor.
+    max_price_raw = (request.GET.get("max_price") or "").strip()
+    selected_max_price = ""
+    if max_price_raw:
         try:
             from .services.catalog import get_price_divisor
-            divisor = get_price_divisor("IRR")
-            raw_max = Decimal(max_price) * divisor
-            queryset = queryset.filter(effective_price__lte=raw_max)
+            display_max = Decimal(max_price_raw)
+            if display_max >= 0:
+                selected_max_price = str(display_max)
+                raw_max = display_max * get_price_divisor("IRR")
+                queryset = queryset.filter(effective_price__lte=raw_max)
         except (InvalidOperation, TypeError, ValueError):
-            pass
+            selected_max_price = ""
 
+    valid_sorts = {"recommended", "price-asc", "price-desc", "name"}
     sort = request.GET.get("sort", "recommended")
+    if sort not in valid_sorts:
+        sort = "recommended"
+
     if sort == "price-asc":
         queryset = queryset.order_by("effective_price", "name")
     elif sort == "price-desc":
@@ -141,8 +151,6 @@ def product_list(request):
     elif sort == "name":
         queryset = queryset.order_by("name")
     else:
-        # Keep the catalogue's "recommended" sort aligned with the shop's
-        # implicit-feedback weights: purchases > cart adds > wishlists > views.
         queryset = queryset.annotate(
             recommendation_activity=(
                 F("purchase_count") * 10
@@ -150,35 +158,52 @@ def product_list(request):
                 + F("wishlist_count") * 7
                 + F("view_count") * 2
             )
-        ).order_by(
-            "-recommendation_activity",
-            "-popularity_score",
-            "-created_at",
-        )
+        ).order_by("-recommendation_activity", "-popularity_score", "-created_at")
+
+    # Counts are based on the complete catalogue, not the current page or filters.
+    catalog_categories = []
+    for category in UI_CATEGORIES:
+        catalog_categories.append({
+            **category,
+            "count": base_queryset.filter(product_type__in=UI_TYPE_MAP[category["slug"]]).count(),
+        })
 
     paginator = Paginator(queryset, PAGE_SIZE)
     page_obj = paginator.get_page(request.GET.get("page"))
     list_source = "search" if query else ("category" if selected_category != "all" else "direct")
     products = [product_to_ui(item, source=list_source) for item in page_obj.object_list]
+
     for position, item in enumerate(page_obj.object_list, start=1):
         record_product_interaction(
             request, item, event_type="impression", source=list_source,
             search_query=query,
-            metadata={"placement": "product_list", "position": position, "sort": sort},
+            metadata={"placement": "product_list", "position": position, "sort": sort,
+                      "category": selected_category},
         )
+
     query_params = request.GET.copy()
     query_params.pop("page", None)
+    if selected_category == "memorabilia":
+        selected_category_label = "یادگاری‌ها"
+    else:
+        selected_category_label = next(
+            (item["name"] for item in UI_CATEGORIES if item["slug"] == selected_category),
+            "همه کالاها",
+        )
 
     return render(request, "shop_ui/product_list.html", {
         "products": products,
         "page_obj": page_obj,
         "result_count": paginator.count,
         "selected_category": selected_category,
+        "selected_category_label": selected_category_label,
+        "catalog_categories": catalog_categories,
+        "selected_available": selected_available,
+        "selected_max_price": selected_max_price,
         "search_query": query,
         "selected_sort": sort,
         "querystring": query_params.urlencode(),
     })
-
 
 @require_GET
 def product_detail(request, slug):
