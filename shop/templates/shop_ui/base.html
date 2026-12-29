@@ -12,7 +12,9 @@
   {% block extra_css %}{% endblock %}
   {% block extra_head %}{% endblock %}
 </head>
-<body class="shop-site" data-cart-track-url="{% url 'shop:track_cart' %}">
+<body class="shop-site"
+  data-cart-track-url="{% url 'shop:track_cart' %}"
+  data-view-track-url="{% url 'shop:track_view_dwell' %}">
   <a class="skip-link" href="#main-content">رفتن به محتوای اصلی</a>
   <div class="announcement-bar">
     <span class="announcement-dot" aria-hidden="true"></span>
