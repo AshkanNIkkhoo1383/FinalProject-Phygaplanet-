@@ -47,6 +47,9 @@ def chat_message(request):
     except (UnicodeDecodeError, json.JSONDecodeError):
         return JsonResponse({"error": "درخواست ارسالی معتبر نیست."}, status=400)
 
+    if not isinstance(payload, dict):
+        return JsonResponse({"error": "درخواست ارسالی باید یک شیء معتبر باشد."}, status=400)
+
     form = ChatMessageForm(payload)
     if not form.is_valid():
         return JsonResponse({"error": form.errors.get_json_data()}, status=400)
@@ -98,6 +101,7 @@ def chat_message(request):
         answer,
         metadata={
             "status": result.get("status"),
+            "retrieval_mode": result.get("retrieval_mode"),
             "song_ids": result.get("song_ids", []),
             "handoff_id": result.get("handoff_id"),
         },
