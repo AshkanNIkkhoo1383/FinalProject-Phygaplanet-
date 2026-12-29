@@ -1,11 +1,22 @@
 from dataclasses import dataclass
+from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
+
+from music.models import Artist, Genre, Song
+from music.models_extra import MusicInteraction
+from ..models import MusicSongMemory, MusicKnowledgeDocument, MusicKnowledgeChunk
+from .dj_austin import DJAustinRAG
+from .embeddings import EmbeddingService
+from .exceptions import EmbeddingServiceError
+from .recommendation import MusicRecommendationService
 
 from .document_builder import normalize_text, text_hash
 from .indexing import MusicIndexingService
 from .mood_parser import MoodContextParser
-from .retriever import cosine_similarity, reciprocal_rank_fusion, _lexical_score
+from .retriever import (
+    cosine_similarity, reciprocal_rank_fusion, _lexical_score, MusicRetriever,
+)
 from .scope_guard import MusicScopeGuard
 
 
@@ -57,6 +68,10 @@ class MusicServiceUtilityTests(SimpleTestCase):
         parsed = MoodContextParser.parse("موسیقی غمگین نمی‌خوام")
         self.assertIsNone(parsed["mood"])
 
+    def test_mood_parser_does_not_assign_negated_activity(self):
+        parsed = MoodContextParser.parse("برای ورزش موسیقی نمی‌خوام")
+        self.assertIsNone(parsed["activity"])
+
     def test_generic_night_does_not_become_commute(self):
         parsed = MoodContextParser.parse("امشب بیرون می‌روم")
         self.assertIsNone(parsed["activity"])
@@ -77,3 +92,128 @@ class MusicServiceUtilityTests(SimpleTestCase):
     def test_scope_guard_rejects_unrelated_question(self):
         result = MusicScopeGuard.classify("چطور یک سرور DNS بسازم؟")
         self.assertEqual(result["decision"], "out_of_scope")
+
+
+
+class MusicMemoryDatabaseTestMixin:
+    def create_song(self, title, genre_name="Rock"):
+        artist, _ = Artist.objects.get_or_create(name="Memory Test Artist")
+        genre, _ = Genre.objects.get_or_create(name=genre_name)
+        song = Song.objects.create(
+            title=title,
+            audio_file="music/audio/memory-test.mp3",
+            status=Song.Status.PUBLISHED,
+        )
+        song.artists.add(artist)
+        song.genres.add(genre)
+        return song
+
+
+class MusicRetrieverFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_song_lexical_search_works_when_embedding_model_is_different(self):
+        song = self.create_song("Pink Floyd - The Wall")
+        MusicSongMemory.objects.create(
+            song=song,
+            searchable_text="Title: Pink Floyd - The Wall",
+            keywords=["Pink Floyd", "The Wall"],
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=f"{EmbeddingService.model_name()}-previous",
+            index_status=MusicSongMemory.IndexStatus.READY,
+        )
+
+        results = MusicRetriever.search_songs([], top_k=5, query_text="Pink Floyd")
+
+        self.assertEqual([memory.song_id for _score, memory in results], [song.pk])
+
+    def test_knowledge_lexical_search_works_when_embedding_model_is_different(self):
+        document = MusicKnowledgeDocument.objects.create(
+            title="Ambient electronic music guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Ambient electronic music uses atmosphere and texture.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+        chunk = MusicKnowledgeChunk.objects.create(
+            document=document,
+            chunk_index=0,
+            content="Ambient electronic music uses atmosphere and texture.",
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=f"{EmbeddingService.model_name()}-previous",
+            is_embedded=True,
+        )
+
+        results = MusicRetriever.search_knowledge(
+            [], top_k=5, query_text="ambient electronic music"
+        )
+
+        self.assertEqual([item.pk for _score, item in results], [chunk.pk])
+
+
+class MusicGuestPersonalizationTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_guest_listening_history_personalizes_recommendations_by_session(self):
+        seed = self.create_song("Guest Rock Seed", genre_name="Rock")
+        rock_candidate = self.create_song("Guest Rock Candidate", genre_name="Rock")
+        jazz_candidate = self.create_song("Guest Jazz Candidate", genre_name="Jazz")
+        MusicInteraction.objects.create(
+            user=None,
+            song=seed,
+            event=MusicInteraction.Event.PLAY,
+            session_key="guest-session-a",
+            listened_seconds=90,
+        )
+
+        self.assertTrue(
+            MusicRecommendationService.has_personalization_signal(
+                user=None, session_key="guest-session-a"
+            )
+        )
+        self.assertFalse(
+            MusicRecommendationService.has_personalization_signal(
+                user=None, session_key="guest-session-b"
+            )
+        )
+
+        results = MusicRecommendationService.recommend(
+            user=None,
+            session_key="guest-session-a",
+            limit=3,
+            exclude_ids=[seed.pk],
+        )
+
+        self.assertGreaterEqual(len(results), 2)
+        self.assertEqual(results[0]["song"].pk, rock_candidate.pk)
+        self.assertNotEqual(results[0]["song"].pk, jazz_candidate.pk)
+        self.assertEqual(results[0]["match_score"], 100)
+
+
+class DJAustinFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_lexical_retrieval_continues_when_query_embedding_fails(self):
+        song = self.create_song("Pink Floyd - The Wall")
+        MusicSongMemory.objects.create(
+            song=song,
+            searchable_text="Title: Pink Floyd - The Wall",
+            keywords=["Pink Floyd", "The Wall"],
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=EmbeddingService.model_name(),
+            index_status=MusicSongMemory.IndexStatus.READY,
+        )
+
+        with (
+            patch.object(
+                EmbeddingService,
+                "encode_query",
+                side_effect=EmbeddingServiceError("embedding service unavailable"),
+            ),
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat",
+                  return_value="این آهنگ در فهرست موسیقی پیدا شد."),
+        ):
+            result = DJAustinRAG.answer(
+                query="یه آهنگ از Pink Floyd معرفی کن",
+                user=None,
+                history=[],
+                session_key="guest-fallback-session",
+            )
+
+        self.assertEqual(result["status"], "degraded")
+        self.assertEqual(result["retrieval_mode"], "lexical_fallback")
+        self.assertIn(song.pk, result["song_ids"])
+
