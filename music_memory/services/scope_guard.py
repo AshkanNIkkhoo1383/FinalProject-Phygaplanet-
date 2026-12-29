@@ -13,11 +13,15 @@ class MusicScopeGuard:
     )
     MUSIC_TERMS = (
         "آهنگ", "آهنگی", "موسیقی", "ترانه", "خواننده", "گروه موسیقی", "آلبوم", "ژانر",
-        "گوش بدم", "گوش کنم", "پیشنهاد موسیقی", "پیشنهاد آهنگ",
-        "پلی لیست", "پلی‌لیست", "ملودی", "ریتم", "موزیک", "موزیکال", "گیتار", "پیانو",
-        "ویولن", "درام", "ساز", "صدای خواننده", "soundtrack", "lyrics", "song", "music",
-        "track", "artist", "album", "playlist", "genre", "band", "guitar", "piano",
-        "violin", "drums", "instrument", "soundtrack",
+        "گوش بدم", "گوش کنم", "چی گوش کنم", "چی گوش بدم", "چه آهنگی",
+        "چه موزیکی", "موزیک چی", "پیشنهاد موسیقی", "پیشنهاد آهنگ",
+        "آهنگ مناسب", "موسیقی مناسب", "پلی کن", "پخش کن", "پیشنهاد بده",
+        "پلی لیست", "پلی‌لیست", "ملودی", "ریتم", "موزیک", "موزیکال",
+        "گیتار", "پیانو", "ویولن", "درام", "ساز", "صدای خواننده",
+        "soundtrack", "lyrics", "song", "music", "listen to", "what to listen",
+        "play me", "recommend music", "suggest a song", "track", "artist",
+        "album", "playlist", "genre", "band", "guitar", "piano",
+        "violin", "drums", "instrument",
     )
 
     @staticmethod
