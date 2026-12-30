@@ -42,6 +42,27 @@ class MikeProductFollowupScopeTests(SimpleTestCase):
         self.assertEqual(result["decision"], "in_scope")
         llm_chat.assert_not_called()
 
+    def test_short_release_questions_without_album_reference_use_recent_product_context(self):
+        for query in ("تاریخ انتشار کی بوده؟", "چه زمانی منتشر شده؟"):
+            with self.subTest(query=query):
+                self.assertTrue(ShopScopeGuard.is_product_followup(query, self.history))
+
+    def test_short_album_mood_and_artist_questions_use_recent_product_context(self):
+        for query in ("حس و حال آلبوم چیه؟", "فضای آلبوم چطوره؟", "خواننده کیه؟"):
+            with self.subTest(query=query):
+                self.assertTrue(ShopScopeGuard.is_product_followup(query, self.history))
+
+    def test_short_album_questions_without_previous_product_are_not_followups(self):
+        self.assertFalse(ShopScopeGuard.is_product_followup("چه زمانی منتشر شده؟", []))
+        self.assertFalse(ShopScopeGuard.is_product_followup("حس و حال آلبوم چیه؟", []))
+
+    def test_music_gift_with_price_range_is_obvious_shop_request(self):
+        self.assertTrue(
+            ShopScopeGuard._is_obvious_shop_request(
+                "یه هدیه توی بازه ۵۰۰ هزار تا ۱ میلیون تومان می‌خوام"
+            )
+        )
+
     def test_artist_biography_without_previous_product_is_not_product_followup(self):
         self.assertFalse(
             ShopScopeGuard.is_product_followup("بیوگرافی خواننده را بگو", [])
@@ -234,3 +255,89 @@ class MikeProductFollowupRAGTests(TestCase):
         self.assertIn("روز و ماه", result["answer"])
         self.assertEqual(result["product_ids"], [self.product.pk])
         llm_chat.assert_not_called()
+
+    def test_short_release_questions_answer_from_previous_product_without_llm(self):
+        history = [{
+            "role": "assistant",
+            "content": f"{self.product.name} را پیشنهاد می‌کنم.",
+            "product_ids": [self.product.pk],
+        }]
+        for query in ("تاریخ انتشار کی بوده؟", "چه زمانی منتشر شده؟"):
+            with self.subTest(query=query):
+                with (
+                    patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[0.1, 0.2]),
+                    patch("shop_memory.rag.mike.ShopRetriever.search_knowledge", return_value=[]),
+                    patch("shop_memory.rag.mike.LLMClient.chat") as llm_chat,
+                ):
+                    result = MikeRAG.answer(query, history=history)
+                self.assertEqual(result["status"], "answered")
+                self.assertIn("1998", result["answer"])
+                self.assertIn("روز و ماه", result["answer"])
+                self.assertEqual(result["product_ids"], [self.product.pk])
+                llm_chat.assert_not_called()
+
+    def test_album_mood_followup_without_evidence_does_not_invent_a_mood(self):
+        history = [{
+            "role": "assistant",
+            "content": f"{self.product.name} را پیشنهاد می‌کنم.",
+            "product_ids": [self.product.pk],
+        }]
+        with (
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[0.1, 0.2]),
+            patch("shop_memory.rag.mike.ShopRetriever.search_knowledge", return_value=[]),
+            patch("shop_memory.rag.mike.LLMClient.chat") as llm_chat,
+        ):
+            result = MikeRAG.answer("حس و حال آلبوم چیه؟", history=history)
+        self.assertEqual(result["status"], "answered")
+        self.assertIn("اطلاعات مستند کافی", result["answer"])
+        self.assertEqual(result["product_ids"], [self.product.pk])
+        llm_chat.assert_not_called()
+
+    def test_album_mood_followup_uses_explicit_product_mood_field(self):
+        self.product.specifications = {"mood": "آرام و ملانکولیک"}
+        self.product.save(update_fields=["specifications"])
+        history = [{
+            "role": "assistant",
+            "content": f"{self.product.name} را پیشنهاد می‌کنم.",
+            "product_ids": [self.product.pk],
+        }]
+        with (
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[0.1, 0.2]),
+            patch("shop_memory.rag.mike.ShopRetriever.search_knowledge", return_value=[]),
+            patch("shop_memory.rag.mike.LLMClient.chat", return_value="این آلبوم فضایی آرام و ملانکولیک دارد.") as llm_chat,
+        ):
+            result = MikeRAG.answer("حس و حال آلبوم چیه؟", history=history)
+        self.assertEqual(result["status"], "answered")
+        self.assertIn("آرام و ملانکولیک", result["answer"])
+        prompt = llm_chat.call_args.args[0][-1]["content"]
+        self.assertIn('"mood": "آرام و ملانکولیک"', prompt)
+
+    def test_gift_budget_is_converted_from_toman_to_irr(self):
+        filters = MikeRAG._infer_price_filters(
+            "یه هدیه توی بازه ۵۰۰ هزار تا ۱ میلیون تومان می‌خوام"
+        )
+        self.assertEqual(filters["currency_code"], "IRR")
+        self.assertEqual(filters["min_price"], "5000000")
+        self.assertEqual(filters["max_price"], "10000000")
+        self.assertEqual(filters["budget_input_unit"], "تومان")
+
+    def test_gift_request_passes_hard_budget_and_stock_filters_to_retriever(self):
+        answer = f"برای هدیه، «{self.product.name}» یک گزینه مناسب است."
+        with (
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[0.1, 0.2]),
+            patch("shop_memory.rag.mike.ShopRetriever.search_products", return_value=[ProductMemory.objects.get(product=self.product)]) as search_products,
+            patch("shop_memory.rag.mike.ShopRetriever.search_knowledge", return_value=[]),
+            patch("shop_memory.rag.mike.LLMClient.chat", return_value=answer) as llm_chat,
+        ):
+            result = MikeRAG.answer(
+                "یه هدیه توی بازه ۵۰۰ هزار تا ۱ میلیون تومان می‌خوام"
+            )
+        self.assertEqual(result["status"], "answered")
+        filters = search_products.call_args.kwargs["filters"]
+        self.assertTrue(filters["in_stock"])
+        self.assertEqual(filters["currency_code"], "IRR")
+        self.assertEqual(filters["min_price"], "5000000")
+        self.assertEqual(filters["max_price"], "10000000")
+        self.assertIn("music fan gift", search_products.call_args.kwargs["query_text"])
+        prompt = llm_chat.call_args.args[0][-1]["content"]
+        self.assertIn('"budget_is_hard_constraint": true', prompt)
