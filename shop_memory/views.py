@@ -10,12 +10,14 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from shop_memory.rag.mike import MikeRAG
+from shop_memory.models import ShopSupportTicket
 
 from .services import product_cards_for_ids
 
 logger = logging.getLogger(__name__)
 
 SESSION_HISTORY_KEY = "phygaplanet_mike_history"
+CONTACT_ADMIN_PENDING_KEY = "phygaplanet_mike_contact_admin_pending"
 MAX_STORED_MESSAGES = 12
 MAX_USER_MESSAGE_LENGTH = 2000
 MAX_ASSISTANT_HISTORY_LENGTH = 4000
@@ -72,6 +74,115 @@ def _json_error(status, answer, http_status):
         {"status": status, "answer": answer, "products": []},
         status=http_status,
     )
+
+
+def _is_contact_admin_request(message):
+    value = str(message or "").casefold()
+    value = value.replace("ي", "ی").replace("ك", "ک").replace("\u200c", " ")
+    value = " ".join(value.split())
+    phrases = (
+        "با ادمین صحبت", "با مدیر صحبت", "با پشتیبانی صحبت",
+        "میخوام با ادمین", "می خواهم با ادمین", "می خوام با ادمین",
+        "میخوام با مدیر", "میخوام با پشتیبانی",
+        "به ادمین پیام", "پیام به ادمین", "ارتباط با ادمین",
+        "صحبت با ادمین", "صحبت با پشتیبانی",
+        "talk to admin", "talk to support", "contact admin",
+        "contact support", "speak to the admin",
+    )
+    return any(phrase in value for phrase in phrases)
+
+
+def _save_chat_exchange(request, history, query, answer):
+    history.extend([
+        {"role": "user", "content": query[:MAX_USER_MESSAGE_LENGTH]},
+        {"role": "assistant", "content": answer[:MAX_ASSISTANT_HISTORY_LENGTH]},
+    ])
+    request.session[SESSION_HISTORY_KEY] = _safe_history(history)
+    request.session.modified = True
+
+
+def _handle_contact_admin_flow(request, query, history):
+    user = request.user if request.user.is_authenticated else None
+    pending = bool(request.session.get(CONTACT_ADMIN_PENDING_KEY))
+
+    if pending:
+        request.session.pop(CONTACT_ADMIN_PENDING_KEY, None)
+        if user is None:
+            answer = (
+                "برای ثبت پیام و ارتباط مستقیم با ادمین باید وارد حساب کاربری شوی. "
+                "پس از ورود دوباره به مایک بگو می‌خواهم با ادمین صحبت کنم."
+            )
+            _save_chat_exchange(request, history, query, answer)
+            return JsonResponse({
+                "status": "answered", "answer": answer, "products": [],
+                "handoff_id": None, "handoff_status": None,
+                "retrieved_product_count": 0,
+            })
+
+        context = [
+            {"role": item["role"], "content": item["content"][:1200]}
+            for item in history[-6:]
+            if isinstance(item, dict)
+            and item.get("role") in VALID_ROLES
+            and isinstance(item.get("content"), str)
+        ]
+        context.append({"role": "user", "content": query[:MAX_USER_MESSAGE_LENGTH]})
+        try:
+            ticket = ShopSupportTicket.objects.create(
+                user=user,
+                user_name=(user.get_full_name() or user.get_username())[:150],
+                user_email=(user.email or "")[:254],
+                session_key=request.session.session_key or "",
+                user_message=query[:MAX_USER_MESSAGE_LENGTH],
+                conversation_context=context[-7:],
+                status=ShopSupportTicket.Status.PENDING,
+            )
+        except Exception:
+            logger.exception("Could not save customer message for admin")
+            request.session[CONTACT_ADMIN_PENDING_KEY] = True
+            return _json_error(
+                "temporarily_unavailable",
+                "ثبت پیام به ادمین انجام نشد. پیام را از دست ندادم؛ لطفاً دوباره ارسالش کن.",
+                503,
+            )
+
+        short_reference = str(ticket.reference_id).split("-")[0].upper()
+        answer = (
+            "پیامت با موفقیت برای تیم ادمین ثبت شد و در صف بررسی قرار گرفت. "
+            f"شماره پیگیری: {short_reference}. "
+            "هر وقت پاسخ ادمین ثبت شود، می‌توانی از من بپرسی «جواب ادمین چی شد؟»."
+        )
+        _save_chat_exchange(request, history, query, answer)
+        return JsonResponse({
+            "status": "human_handoff",
+            "answer": answer,
+            "products": [],
+            "handoff_id": str(ticket.reference_id),
+            "handoff_status": ticket.status,
+            "retrieved_product_count": 0,
+        })
+
+    if _is_contact_admin_request(query):
+        if user is None:
+            answer = (
+                "حتماً؛ برای ارسال پیام مستقیم به ادمین باید ابتدا وارد حساب کاربری‌ات شوی. "
+                "بعد از ورود، همین‌جا به من بگو «می‌خواهم با ادمین صحبت کنم»."
+            )
+        else:
+            request.session[CONTACT_ADMIN_PENDING_KEY] = True
+            request.session.modified = True
+            answer = (
+                "حتماً! من پیام را برای ادمین ثبت می‌کنم. "
+                "لطفاً در پیام بعدی، متن کامل درخواست یا توضیحت را بنویس."
+            )
+        _save_chat_exchange(request, history, query, answer)
+        return JsonResponse({
+            "status": "answered", "answer": answer, "products": [],
+            "handoff_id": None, "handoff_status": None,
+            "retrieved_product_count": 0,
+        })
+
+    return None
 
 
 @require_GET
@@ -161,6 +272,10 @@ def send_message(request):
 
     history = _safe_history(request.session.get(SESSION_HISTORY_KEY, []))
     prior_history = history[-8:]
+
+    contact_result = _handle_contact_admin_flow(request, query, history)
+    if contact_result is not None:
+        return contact_result
 
     try:
         result = MikeRAG.answer(
@@ -255,5 +370,6 @@ def send_message(request):
 @never_cache
 def clear_chat(request):
     request.session.pop(SESSION_HISTORY_KEY, None)
+    request.session.pop(CONTACT_ADMIN_PENDING_KEY, None)
     request.session.modified = True
     return JsonResponse({"status": "cleared"})
