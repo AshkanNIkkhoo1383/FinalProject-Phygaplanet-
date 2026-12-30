@@ -277,7 +277,7 @@ class MikeAdminAnnouncementTests(TestCase):
         self.assertEqual(result["status"], "answered")
         self.assertIn("هزینه ارسال سفارش‌ها در این هفته رایگان است", result["answer"])
 
-def test_single_generic_album_word_does_not_override_album_followup(self):
+    def test_single_generic_album_word_does_not_override_album_followup(self):
         ShopAnnouncement.objects.create(
             title="اطلاعیه آلبوم‌های جدید",
             body="خبر کوتاه درباره آلبوم‌های جدید فروشگاه.",
