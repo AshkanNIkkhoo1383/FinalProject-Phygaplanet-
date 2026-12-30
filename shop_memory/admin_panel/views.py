@@ -398,9 +398,9 @@ def communication_ticket_update(request, pk):
         pk=pk,
     )
     if request.method == "POST":
+        previous_reply = ticket.admin_reply
         form = ShopSupportTicketReplyForm(request.POST, instance=ticket)
         if form.is_valid():
-            previous_reply = ticket.admin_reply
             obj = form.save(commit=False)
             if obj.admin_reply.strip():
                 obj.replied_by = request.user
