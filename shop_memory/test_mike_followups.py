@@ -54,6 +54,18 @@ class MikeProductFollowupScopeTests(SimpleTestCase):
         self.assertEqual(result["decision"], "out_of_scope")
         llm_chat.assert_called_once()
 
+    def test_product_reference_without_a_product_question_does_not_bypass_scope(self):
+        with patch(
+            "shop_memory.services.scope_guard.LLMClient.chat",
+            return_value='{"decision":"out_of_scope","reason":"Programming request"}',
+        ) as llm_chat:
+            result = ShopScopeGuard.classify(
+                "این آلبوم را ببین و یک برنامه پایتون بنویس",
+                history=self.history,
+            )
+        self.assertEqual(result["decision"], "out_of_scope")
+        llm_chat.assert_called_once()
+
     def test_scope_guard_does_not_need_llm_for_product_followup(self):
         with patch("shop_memory.services.scope_guard.LLMClient.chat") as llm_chat:
             result = ShopScopeGuard.classify("خواننده‌اش کیه؟", history=self.history)
@@ -150,7 +162,7 @@ class MikeProductFollowupRAGTests(TestCase):
             content="This is unrelated content about music merchandise.",
         )
         with (
-            patch("music_memory.services.dummy") if False else patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[0.1, 0.2]),
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[0.1, 0.2]),
             patch("shop_memory.rag.mike.ShopRetriever.search_knowledge", return_value=[unrelated_chunk]),
             patch("shop_memory.rag.mike.LLMClient.chat") as llm_chat,
         ):

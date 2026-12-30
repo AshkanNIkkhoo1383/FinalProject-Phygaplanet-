@@ -144,23 +144,25 @@ Only classify it.
         # and a clear shopping intent are present.
         return has_product and has_shopping_intent
 
-    PRODUCT_FOLLOWUP_TERMS = (
+    PRODUCT_FOLLOWUP_REFERENCE_TERMS = (
         "این آلبوم", "همین آلبوم", "آلبومش", "این محصول", "همین محصول",
         "این کالا", "همین کالا", "این جنس", "مشخصاتش", "جزئیاتش",
-        "خواننده اش", "خواننده کیه", "اسم خواننده", "هنرمندش",
-        "این هنرمند", "این خواننده", "بیوگرافی", "زندگینامه",
-        "درباره خواننده", "درباره هنرمند", "چه سالی منتشر",
-        "سال انتشار", "تاریخ انتشار", "کی منتشر", "کی اومد",
-        "کی اومده", "چرا پیشنهادش دادی", "بیشتر درباره اش",
-        "اطلاعات بیشتر درباره", "بیشتر توضیح بده", "درباره آلبوم",
-        "این آلبوم چیست", "چه سالی اومده", "ترک لیست",
-        "ژانرش چیه", "سبکش چیه", "this album", "this product",
-        "this item", "its release year", "release date",
-        "when was it released", "when did it come out",
-        "who is the singer", "who is the artist", "artist biography",
-        "singer biography", "tell me about the singer",
-        "tell me more about the artist", "more details about it",
-        "why did you recommend it", "what are its specifications",
+        "خواننده اش", "خواننده‌اش", "هنرمندش", "این هنرمند",
+        "این خواننده", "درباره اش", "این یکی", "همین یکی",
+        "پیشنهادش", "this album", "this product", "this item",
+        "its", "about it", "this one",
+    )
+    PRODUCT_FOLLOWUP_TOPIC_TERMS = (
+        "مشخصات", "جزئیات", "خواننده", "هنرمند", "بیوگرافی",
+        "زندگینامه", "سال انتشار", "تاریخ انتشار", "چه سالی",
+        "کی منتشر", "کی اومد", "کی اومده", "ترک لیست",
+        "ژانر", "سبک", "قیمت", "چنده", "موجودی", "موجوده",
+        "رنگ", "سایز", "جنس", "کاربرد", "نگهداری",
+        "چرا پیشنهاد", "قطعه", "ترک", "release", "release year",
+        "release date", "singer", "artist", "biography",
+        "genre", "tracklist", "specification", "price", "cost",
+        "in stock", "color", "size", "material", "why did you recommend",
+        "what are", "when", "who",
     )
 
     @classmethod
@@ -182,14 +184,19 @@ Only classify it.
 
     @classmethod
     def is_product_followup(cls, user_message, history=None):
-        """Accept contextual product questions only when this session has a recent product card."""
+        """Accept only product-information questions that refer to a recent card in this session."""
         if not isinstance(user_message, str) or not cls._history_has_product_context(history):
             return False
         text = f" {cls._normalize_text(user_message)} "
-        return any(
+        has_reference = any(
             f" {cls._normalize_text(term)} " in text
-            for term in cls.PRODUCT_FOLLOWUP_TERMS
+            for term in cls.PRODUCT_FOLLOWUP_REFERENCE_TERMS
         )
+        has_product_topic = any(
+            f" {cls._normalize_text(term)} " in text
+            for term in cls.PRODUCT_FOLLOWUP_TOPIC_TERMS
+        )
+        return has_reference and has_product_topic
 
     @classmethod
     def classify(cls, user_message, history=None):
