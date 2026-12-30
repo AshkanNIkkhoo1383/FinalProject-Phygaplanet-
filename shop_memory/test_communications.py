@@ -67,6 +67,20 @@ class MikeAdminContactFlowTests(TestCase):
         self.assertTrue(session[CONTACT_ADMIN_PENDING_KEY])
         self.assertEqual(ShopSupportTicket.objects.count(), 0)
 
+    def test_natural_persian_message_for_admin_phrases_start_contact_flow(self):
+        for phrase in (
+            "یه پیام برای ادمین بگذار",
+            "می‌خوام برای ادمین پیام بگذارم",
+            "برای پشتیبانی پیام بگذار",
+        ):
+            with self.subTest(phrase=phrase):
+                session = _SupportSession()
+                status, response = self._send(self.customer, session, phrase)
+                self.assertEqual(status, 200)
+                self.assertEqual(response["status"], "answered")
+                self.assertIn("پیام بعدی", response["answer"])
+                self.assertTrue(session.get(CONTACT_ADMIN_PENDING_KEY))
+
     def test_next_message_is_saved_as_customer_ticket_with_recent_context(self):
         session = _SupportSession()
         self._send(self.customer, session, "می‌خواهم با ادمین صحبت کنم")
@@ -214,6 +228,20 @@ class MikeAdminAnnouncementTests(TestCase):
         )
         self.assertEqual({item.pk for item in visible_anonymous}, {public.pk})
 
+    def test_topic_lookup_never_returns_another_customers_private_announcement(self):
+        private_notice = ShopAnnouncement.objects.create(
+            title="پیام درباره تخفیف",
+            body="کد محرمانه VIP-ONLY فقط برای مشتری دوم است.",
+            audience=ShopAnnouncement.Audience.USER,
+            recipient=self.customer_two,
+            keywords=["تخفیف"],
+        )
+        visible = MikeRAG._find_relevant_announcements(
+            "کد تخفیف من چیه؟",
+            self.customer_one,
+        )
+        self.assertNotIn(private_notice, visible)
+
     def test_mike_displays_admin_notices_without_exposing_other_users_messages(self):
         ShopAnnouncement.objects.create(
             title="اطلاعیه ارسال",
@@ -249,7 +277,7 @@ class MikeAdminAnnouncementTests(TestCase):
         self.assertEqual(result["status"], "answered")
         self.assertIn("هزینه ارسال سفارش‌ها در این هفته رایگان است", result["answer"])
 
-    def test_single_generic_album_word_does_not_override_album_followup(self):
+def test_single_generic_album_word_does_not_override_album_followup(self):
         ShopAnnouncement.objects.create(
             title="اطلاعیه آلبوم‌های جدید",
             body="خبر کوتاه درباره آلبوم‌های جدید فروشگاه.",
@@ -261,6 +289,7 @@ class MikeAdminAnnouncementTests(TestCase):
             self.customer_one,
         )
         self.assertEqual(matches, [])
+
 
     def test_inactive_or_expired_announcement_is_not_shown(self):
         from datetime import timedelta
