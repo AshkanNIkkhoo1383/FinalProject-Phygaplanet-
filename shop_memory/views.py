@@ -107,9 +107,10 @@ def _is_contact_admin_request(message):
     phrases = (
         "با ادمین صحبت", "با ادمین حرف", "با مدیر صحبت",
         "با پشتیبانی صحبت", "با پشتیبانی حرف",
-        "میخوام با ادمین", "می خواهم با ادمین", "می خوام با ادمین",
-        "میخوام با مدیر", "میخوام با پشتیبانی",
-        "به ادمین پیام", "پیام به ادمین", "ارتباط با ادمین",
+        "میخوام با ادمین", "میخام با ادمین", "میخاوم با ادمین",
+        "می خواهم با ادمین", "می خوام با ادمین", "میخوام با مدیر",
+        "میخوام با پشتیبانی", "به ادمین پیام", "پیام به ادمین",
+        "پیام برای ادمین", "برای ادمین پیام", "ارتباط با ادمین",
         "صحبت با ادمین", "صحبت با پشتیبانی",
         "talk to admin", "talk to support", "contact admin",
         "contact support", "speak to the admin",
@@ -167,6 +168,7 @@ def _handle_contact_admin_flow(request, query, history):
         except Exception:
             logger.exception("Could not save customer message for admin")
             request.session[CONTACT_ADMIN_PENDING_KEY] = user.pk
+            request.session.modified = True
             return _json_error(
                 "temporarily_unavailable",
                 "ثبت پیام به ادمین انجام نشد. پیام را از دست ندادم؛ لطفاً دوباره ارسالش کن.",
