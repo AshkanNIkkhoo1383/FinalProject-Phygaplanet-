@@ -359,6 +359,17 @@ Rules:
         )
         normalized = normalized.translate(digit_map)
         normalized = normalized.replace("٬", ",").replace("،", ",")
+        for word, digit in (
+            ("یک", "1"), ("یه", "1"), ("دو", "2"), ("سه", "3"),
+            ("چهار", "4"), ("پنج", "5"), ("شش", "6"),
+            ("هفت", "7"), ("هشت", "8"), ("نه", "9"), ("ده", "10"),
+            ("پانصد", "500"),
+        ):
+            normalized = re.sub(
+                rf"(?<!\w){word}(?=\s*(?:میلیارد|میلیون|ملیون|هزار))",
+                digit,
+                normalized,
+            )
         plain = cls._normalize_query_text(normalized)
 
         is_gift = any(term in plain for term in (
@@ -381,7 +392,7 @@ Rules:
         elif any(term in plain for term in ("تومان", "تومن", "tomans", "toman")):
             conversion = Decimal("10")
             input_unit = "تومان"
-        elif any(term in plain for term in ("usd", "دلار", "dollar", "dollars", "$")):
+        elif any(term in plain for term in ("usd", "دلار", "dollar", "dollars")) or "$" in normalized:
             currency_code = "USD"
             conversion = Decimal("1")
             input_unit = "USD"
@@ -432,7 +443,7 @@ Rules:
             return {}
 
         minimum = maximum = None
-        is_range = len(amounts) >= 2 and any(term in plain for term in (" تا ", " الی ", " بین ", " between ", "-"))
+        is_range = len(amounts) >= 2 and any(term in plain for term in (" تا ", " الی ", " بین ", " between ", " to ", "-"))
         if is_range:
             first, second = amounts[0], amounts[1]
             first_value, second_value = first["value"], second["value"]
