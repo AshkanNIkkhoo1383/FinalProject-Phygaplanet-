@@ -8,6 +8,7 @@ import re
 from shop_memory.services.llm_client import LLMClient, LLMClientError
 from shop_memory.services.scope_guard import ShopScopeGuard
 from shop_memory.services.human_handoff import HumanHandoffService
+from shop_memory.models import ProductMemory
 from django.conf import settings
 from shared.conversation_intents import classify_smalltalk, smalltalk_reply
 
@@ -54,6 +55,18 @@ Rules:
 15. A product with in_stock=false is not currently purchasable. Never describe
     it as available; clearly say it is out of stock and prefer an in-stock
     alternative when one is supported by the structured product data.
+16. When the user asks a follow-up about a product previously recommended in
+    this conversation, use conversation_product_context and the matching
+    product record as the referent. Mention that exact product name in the answer.
+17. For physical albums, use release_year only for the recorded release year;
+    do not invent an exact release date when only a year is stored. Use artist
+    for the artist/performer recorded on the product, not an assumed seller.
+18. Answer artist biography questions only from directly relevant published
+    knowledge entries in the supplied context. If no biography evidence is present,
+    say that verified biography information is not available in the shop data.
+    Do not fill gaps from general model knowledge or invent biographical facts.
+19. For product specifications, prefer the live structured product fields and
+    recorded description. If a field is missing, say it is not recorded.
 """
 
     IN_SCOPE_DECISIONS = {"in_scope", "in_scope_shop", "shop"}
@@ -338,6 +351,155 @@ Rules:
         return mentioned_ids
 
     @staticmethod
+    def _history_product_ids(history):
+        """Read product IDs attached to the most recent assistant product cards."""
+        if not isinstance(history, list):
+            return []
+        for item in reversed(history[-8:]):
+            if not isinstance(item, dict) or item.get("role") != "assistant":
+                continue
+            raw_ids = item.get("product_ids")
+            if not isinstance(raw_ids, list):
+                continue
+            safe_ids = []
+            for value in raw_ids:
+                if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                    if value not in safe_ids:
+                        safe_ids.append(value)
+                if len(safe_ids) >= 3:
+                    break
+            if safe_ids:
+                return safe_ids
+        return []
+
+    @classmethod
+    def _load_history_products(cls, product_ids):
+        """Load only active, published products already recommended in this session."""
+        if not product_ids:
+            return []
+        memories = ProductMemory.objects.filter(
+            product_id__in=product_ids,
+            product__status="published",
+            product__category__is_active=True,
+        ).select_related("product", "product__category")
+        by_product_id = {memory.product_id: memory for memory in memories}
+        return [
+            by_product_id[item_id]
+            for item_id in product_ids
+            if item_id in by_product_id
+        ]
+
+    @staticmethod
+    def _contextual_knowledge_query(query, products):
+        terms = [query]
+        for memory in products:
+            product = memory.product
+            for value in (
+                getattr(product, "name", ""),
+                getattr(product, "album_name", ""),
+                getattr(product, "artist_name", ""),
+            ):
+                value = str(value or "").strip()
+                if value and value not in terms:
+                    terms.append(value)
+        return " ".join(terms)[:1200]
+
+    @staticmethod
+    def _is_artist_biography_question(query):
+        text = MikeRAG._normalize_query_text(query)
+        return any(term in text for term in (
+            "بیوگرافی", "زندگینامه", "درباره خواننده",
+            "درباره هنرمند", "artist biography", "singer biography",
+            "tell me about the singer", "tell me more about the artist",
+        ))
+
+    @classmethod
+    def _filter_artist_biography_knowledge(cls, query, products, knowledge):
+        """Keep only published knowledge passages that explicitly mention the recorded artist."""
+        if not cls._is_artist_biography_question(query):
+            return knowledge
+        artist_names = {
+            cls._normalize_query_text(getattr(memory.product, "artist_name", ""))
+            for memory in products
+        }
+        artist_names.discard("")
+        if not artist_names:
+            return []
+        relevant = []
+        for chunk in knowledge:
+            document = getattr(chunk, "document", None)
+            evidence = cls._normalize_query_text(" ".join((
+                getattr(document, "title", ""),
+                getattr(document, "question", ""),
+                getattr(document, "answer", ""),
+                getattr(document, "content", ""),
+                getattr(chunk, "content", ""),
+            )))
+            if any(name in evidence for name in artist_names):
+                relevant.append(chunk)
+        return relevant
+
+    @classmethod
+    def _direct_product_followup_answer(cls, query, products, knowledge):
+        """Answer simple product facts from structured data, never from model guesses."""
+        if len(products) != 1:
+            return None
+
+        product = products[0].product
+        text = cls._normalize_query_text(query)
+        product_name = str(getattr(product, "name", "") or "این محصول")
+        artist_name = str(getattr(product, "artist_name", "") or "").strip()
+        base = {
+            "status": "answered",
+            "product_ids": [products[0].product_id],
+            "knowledge_ids": [item.document_id for item in knowledge],
+            "retrieved_product_count": 1,
+            "retrieved_chunk_count": len(knowledge),
+        }
+
+        if cls._is_artist_biography_question(query):
+            if knowledge:
+                return None
+            if artist_name:
+                answer = (
+                    f"هنرمند ثبت‌شده برای «{product_name}»، {artist_name} است؛ "
+                    "اما بیوگرافی تأییدشده‌ای از این هنرمند در منابع منتشرشده فروشگاه "
+                    "پیدا نکردم و نمی‌خواهم اطلاعات زندگی‌نامه‌ای را حدس بزنم."
+                )
+            else:
+                answer = (
+                    f"برای «{product_name}» نام هنرمند در اطلاعات محصول ثبت نشده "
+                    "و منبع منتشرشده‌ای برای بیوگرافی هم پیدا نکردم."
+                )
+            return {**base, "answer": answer}
+
+        release_question = any(term in text for term in (
+            "چه سالی", "سال انتشار", "تاریخ انتشار", "کی منتشر",
+            "کی اومد", "کی اومده", "چه سالی اومده", "release year",
+            "release date", "when was it released", "when did it come out",
+        ))
+        if release_question:
+            release_year = getattr(product, "release_year", None)
+            if release_year:
+                answer = f"سال انتشار ثبت‌شده برای «{product_name}» برابر {release_year} است."
+            else:
+                answer = f"سال انتشار «{product_name}» در اطلاعات فعلی محصول ثبت نشده است."
+            return {**base, "answer": answer}
+
+        artist_question = any(term in text for term in (
+            "خواننده", "هنرمند", "اسم خواننده", "who is the singer",
+            "who is the artist", "who sings",
+        ))
+        if artist_question:
+            if artist_name:
+                answer = f"نام هنرمند ثبت‌شده برای «{product_name}»، {artist_name} است."
+            else:
+                answer = f"نام خواننده یا هنرمند «{product_name}» در اطلاعات محصول ثبت نشده است."
+            return {**base, "answer": answer}
+
+        return None
+
+    @staticmethod
     def _safe_attributes(value):
         if isinstance(value, dict):
             return {
@@ -358,6 +520,13 @@ Rules:
             "category": getattr(product.category, "name", ""),
             "artist": product.artist_name,
             "album": product.album_name,
+            "release_year": getattr(product, "release_year", None),
+            "edition": getattr(product, "edition", ""),
+            "authenticity": getattr(product, "authenticity", "unknown"),
+            "short_description": cls._clip(getattr(product, "short_description", ""), 400),
+            "description": cls._clip(getattr(product, "description", ""), 1600),
+            "tags": cls._safe_attributes(getattr(product, "tags", [])),
+            "music_genres": cls._safe_attributes(getattr(product, "music_genres", [])),
             "price": str(product.current_price),
             "currency": product.currency_code,
             "in_stock": bool(product.is_in_stock),
@@ -453,7 +622,7 @@ Rules:
             }
 
         try:
-            scope_result = ShopScopeGuard.classify(query)
+            scope_result = ShopScopeGuard.classify(query, history=history)
         except Exception:
             logger.exception("Mike scope classification failed")
             return cls._unavailable()
@@ -485,14 +654,42 @@ Rules:
             if requested_color:
                 retrieval_filters["color"] = requested_color["key"]
 
-            query_vector = EmbeddingService.encode_query(query)
-
-            products = ShopRetriever.search_products(
-                query_vector=query_vector,
-                filters=retrieval_filters,
-                top_k=3,
-                query_text=query,
+            is_product_followup = ShopScopeGuard.is_product_followup(query, history)
+            history_product_ids = (
+                cls._history_product_ids(history) if is_product_followup else []
             )
+            history_products = cls._load_history_products(history_product_ids)
+
+            if is_product_followup and not history_products:
+                return {
+                    "status": "no_results",
+                    "answer": (
+                        "محصولی که به آن اشاره می‌کنی دیگر در فهرست فعال فروشگاه پیدا نشد. "
+                        "لطفاً نام یا لینک محصول را دوباره بفرست تا دقیق بررسی کنم."
+                    ),
+                    "product_ids": [],
+                    "knowledge_ids": [],
+                    "retrieved_product_count": 0,
+                    "retrieved_chunk_count": 0,
+                }
+
+            knowledge_query = (
+                cls._contextual_knowledge_query(query, history_products)
+                if history_products else query
+            )
+            query_vector = EmbeddingService.encode_query(knowledge_query)
+
+            if history_products:
+                # Keep the exact product(s) from the previous recommendation as
+                # primary evidence instead of retrieving an unrelated item.
+                products = history_products[:3]
+            else:
+                products = ShopRetriever.search_products(
+                    query_vector=query_vector,
+                    filters=retrieval_filters,
+                    top_k=3,
+                    query_text=query,
+                )
 
             # A requested color is a purchasable match only when at least
             # one live product of that color is currently in stock (or allows
@@ -552,8 +749,18 @@ Rules:
             knowledge = ShopRetriever.search_knowledge(
                 query_vector=query_vector,
                 top_k=4,
-                query_text=query,
+                query_text=knowledge_query,
             )
+            knowledge = cls._filter_artist_biography_knowledge(
+                query, history_products, knowledge
+            ) if history_products else knowledge
+
+            direct_followup = (
+                cls._direct_product_followup_answer(query, products, knowledge)
+                if history_products else None
+            )
+            if direct_followup is not None:
+                return direct_followup
 
             if not products and not knowledge:
                 return {
@@ -566,6 +773,12 @@ Rules:
                 }
 
             context = {
+                "conversation_product_context": {
+                    "is_follow_up": bool(history_products),
+                    "referenced_product_ids": [
+                        item.product_id for item in history_products
+                    ],
+                },
                 "mandatory_user_constraints": {
                     "product_type": inferred_product_type,
                     "color": requested_color["label"] if requested_color else None,
@@ -613,7 +826,13 @@ Rules:
                 "an alternative a match. If a requested color is unavailable, "
                 "say that before mentioning any differently colored alternative. "
                 "Only recommend a product when you explicitly write its exact "
-                "product name in your answer.\n\n"
+                "product name in your answer. If conversation_product_context.is_follow_up "
+                "is true, answer about the product in that context rather than retrieving "
+                "an unrelated item, and mention its exact product name. For an album "
+                "release question, use release_year only. For an artist biography, use only "
+                "directly relevant published knowledge entries; if none are provided, clearly "
+                "say the biography is not verified in the shop data. Do not invent missing "
+                "details.\n\n"
                 f"{language_instruction}"
             )
 
@@ -626,10 +845,17 @@ Rules:
             if not response:
                 raise LLMClientError("LLM returned an empty response.")
 
+            mentioned_product_ids = cls._mentioned_product_ids(products, response)
+            if history_products and not mentioned_product_ids:
+                # Keep the referenced product card visible on contextual replies.
+                mentioned_product_ids = [
+                    item.product_id for item in history_products[:3]
+                ]
+
             return {
                 "status": "answered",
                 "answer": response,
-                "product_ids": cls._mentioned_product_ids(products, response),
+                "product_ids": mentioned_product_ids,
                 "knowledge_ids": [item.document_id for item in knowledge],
                 "retrieved_product_count": len(products),
                 "retrieved_chunk_count": len(knowledge),

@@ -49,7 +49,20 @@ def _safe_history(raw_history):
         if not content:
             continue
         limit = MAX_USER_MESSAGE_LENGTH if role == "user" else MAX_ASSISTANT_HISTORY_LENGTH
-        cleaned.append({"role": role, "content": content[:limit]})
+        cleaned_item = {"role": role, "content": content[:limit]}
+        if role == "assistant":
+            raw_ids = item.get("product_ids")
+            if isinstance(raw_ids, list):
+                safe_ids = []
+                for value in raw_ids:
+                    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                        if value not in safe_ids:
+                            safe_ids.append(value)
+                    if len(safe_ids) >= 3:
+                        break
+                if safe_ids:
+                    cleaned_item["product_ids"] = safe_ids
+        cleaned.append(cleaned_item)
 
     return cleaned[-MAX_STORED_MESSAGES:]
 
@@ -194,9 +207,26 @@ def send_message(request):
 
     # Do not persist transient infrastructure errors as part of the conversation.
     if status not in {"temporarily_unavailable", "invalid_request"}:
+        assistant_history_item = {
+            "role": "assistant",
+            "content": answer[:MAX_ASSISTANT_HISTORY_LENGTH],
+        }
+        if status == "answered":
+            raw_ids = result.get("product_ids", [])
+            if isinstance(raw_ids, list):
+                safe_ids = []
+                for value in raw_ids:
+                    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+                        if value not in safe_ids:
+                            safe_ids.append(value)
+                    if len(safe_ids) >= 3:
+                        break
+                if safe_ids:
+                    assistant_history_item["product_ids"] = safe_ids
+
         history.extend([
             {"role": "user", "content": query[:MAX_USER_MESSAGE_LENGTH]},
-            {"role": "assistant", "content": answer[:MAX_ASSISTANT_HISTORY_LENGTH]},
+            assistant_history_item,
         ])
         request.session[SESSION_HISTORY_KEY] = _safe_history(history)
         request.session.modified = True
