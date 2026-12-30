@@ -780,8 +780,8 @@ class ShopAnnouncement(models.Model):
         verbose_name_plural = "Shop Announcements"
         ordering = ["-created_at"]
         indexes = [
-            models.Index(fields=["audience", "is_active", "created_at"]),
-            models.Index(fields=["recipient", "is_active", "created_at"]),
+            models.Index(fields=["audience", "is_active", "created_at"], name="sh_ann_aud_act_ct_idx"),
+            models.Index(fields=["recipient", "is_active", "created_at"], name="sh_ann_rec_act_ct_idx"),
         ]
 
 
@@ -839,6 +839,6 @@ class ShopSupportTicket(models.Model):
         verbose_name_plural = "Shop Support Tickets"
         ordering = ["-created_at"]
         indexes = [
-            models.Index(fields=["status", "created_at"]),
-            models.Index(fields=["user", "status", "created_at"]),
+            models.Index(fields=["status", "created_at"], name="sh_tkt_status_ct_idx"),
+            models.Index(fields=["user", "status", "created_at"], name="sh_tkt_user_st_ct_idx"),
         ]
