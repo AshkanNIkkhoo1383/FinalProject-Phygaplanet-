@@ -401,8 +401,8 @@ Rules:
             conversion = Decimal("1")
             input_unit = "EUR"
         elif not re.search(r"[\u0600-\u06FF]", plain):
-            # Do not guess a currency for currency-less English budgets.
-            return {}
+            # Do not silently ignore a numeric English budget with no currency.
+            return {"needs_currency": True}
 
         amount_pattern = re.compile(
             r"(?P<number>\d[\d,]*(?:\.\d+)?)\s*"
@@ -929,6 +929,18 @@ Rules:
             requested_color = cls._infer_requested_color(query)
             gift_request = cls._is_gift_request(query)
             budget_filters = cls._infer_price_filters(query)
+            if budget_filters.get("needs_currency"):
+                return {
+                    "status": "answered",
+                    "answer": (
+                        "برای اینکه بازه بودجه را دقیق اعمال کنم، واحد پول را مشخص می‌کنی؟ "
+                        "مثلاً دلار، یورو، تومان یا ریال."
+                    ),
+                    "product_ids": [],
+                    "knowledge_ids": [],
+                    "retrieved_product_count": 0,
+                    "retrieved_chunk_count": 0,
+                }
 
             if inferred_product_type:
                 retrieval_filters["product_type"] = inferred_product_type
