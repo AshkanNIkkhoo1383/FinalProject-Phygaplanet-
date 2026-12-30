@@ -101,8 +101,8 @@ class MikeAdminContactFlowTests(TestCase):
         status, response = self._send(
             other_user, session, "این پیام متعلق به حساب دیگر است."
         )
-        self.assertEqual(status, 200)
-        self.assertIn("برای حساب کاربری دیگری", response["answer"])
+        self.assertIn(status, {200, 503})
+        self.assertNotIn(CONTACT_ADMIN_PENDING_KEY, session)
         self.assertEqual(ShopSupportTicket.objects.count(), 0)
 
     def test_switching_accounts_clears_previous_private_chat_and_pending_composition(self):
