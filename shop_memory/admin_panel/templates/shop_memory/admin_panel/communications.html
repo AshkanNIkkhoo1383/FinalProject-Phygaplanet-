@@ -1,0 +1,85 @@
+{% extends 'shop_memory/admin_panel/base.html' %}
+{% block title %}پیام‌ها و اطلاعیه‌ها{% endblock %}
+{% block page_heading %}ارتباط با کاربران و اطلاعیه‌های مایک{% endblock %}
+{% block content %}
+<div class="welcome-row">
+  <div><span class="pill pill-lime">MIKE · CUSTOMER COMMUNICATION</span><h2>یک پیام، مستقیم به دست کاربر یا همه مشتریان 👋</h2><p>اطلاعیه عمومی منتشر کن، برای یک کاربر پیام اختصاصی بفرست یا درخواست‌های گفت‌وگو با ادمین را پاسخ بده.</p></div>
+  <div class="welcome-mark">✉</div>
+</div>
+
+<div class="content-grid two-col">
+  <section class="panel form-panel">
+    <div class="panel-heading"><div><span class="section-kicker">WRITE A MESSAGE</span><h3>نوشتن اطلاعیه یا پیام ادمین</h3></div><span class="status-chip status-published">قابل نمایش در MIKE</span></div>
+    <p class="page-intro">پیام عمومی برای همه کاربران واردشده و مهمانان قابل مشاهده است؛ پیام اختصاصی فقط برای حساب کاربری انتخاب‌شده نمایش داده می‌شود.</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="create_announcement">
+      {% if announcement_form.non_field_errors %}<div class="form-errors">{{ announcement_form.non_field_errors }}</div>{% endif %}
+      <div class="form-grid">
+        {% for field in announcement_form %}
+          <div class="form-field {% if field.name == 'body' or field.name == 'keywords_text' %}wide{% endif %}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+            {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+          </div>
+        {% endfor %}
+      </div>
+      <div class="form-actions"><button class="button button-primary" type="submit">ذخیره و انتشار پیام</button></div>
+    </form>
+  </section>
+
+  <section class="panel">
+    <div class="panel-heading"><div><span class="section-kicker">PUBLISHED MESSAGES</span><h3>پیام‌های ثبت‌شده</h3></div><span class="status-chip">{{ announcements|length }} پیام اخیر</span></div>
+    {% for item in announcements %}
+      <article class="compact-row">
+        <div class="compact-icon purple-icon">✦</div>
+        <div class="compact-main">
+          <strong>{{ item.title }}</strong>
+          <small>{% if item.audience == 'public' %}عمومی · همه کاربران{% else %}اختصاصی · {{ item.recipient.username|default:"کاربر حذف‌شده" }}{% endif %} · {{ item.created_at|date:'Y/m/d H:i' }}</small>
+          <small>{{ item.body|truncatechars:110 }}</small>
+        </div>
+        {% if item.is_active %}<span class="status-chip status-published">فعال</span>{% else %}<span class="status-chip">غیرفعال</span>{% endif %}
+      </article>
+    {% empty %}
+      <div class="empty-state">هنوز اطلاعیه‌ای ثبت نشده است.</div>
+    {% endfor %}
+  </section>
+</div>
+
+<section class="panel" style="margin-top:16px">
+  <div class="panel-heading"><div><span class="section-kicker">CUSTOMER SUPPORT INBOX</span><h3>پیام‌هایی که کاربران از طریق مایک فرستاده‌اند</h3></div><span class="pill pill-pink">{{ pending_count }} منتظر پاسخ</span></div>
+  <form method="get" class="filter-bar">
+    <input type="search" name="q" value="{{ q }}" placeholder="جست‌وجو بر اساس کاربر، متن یا کد پیگیری">
+    <select name="status">
+      <option value="">همه وضعیت‌ها</option>
+      <option value="pending" {% if status == 'pending' %}selected{% endif %}>منتظر پاسخ</option>
+      <option value="in_progress" {% if status == 'in_progress' %}selected{% endif %}>در حال بررسی</option>
+      <option value="answered" {% if status == 'answered' %}selected{% endif %}>پاسخ داده شده</option>
+      <option value="closed" {% if status == 'closed' %}selected{% endif %}>بسته شده</option>
+    </select>
+    <button class="button button-secondary" type="submit">اعمال فیلتر</button>
+    <a class="button button-ghost" href="{% url 'shop_memory_admin:communications' %}">پاک کردن</a>
+  </form>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>کاربر</th><th>متن پیام</th><th>تاریخ</th><th>وضعیت</th><th>پاسخ ادمین</th><th>عملیات</th></tr></thead>
+      <tbody>
+        {% for item in page_obj %}
+          <tr>
+            <td><strong>{{ item.user_name|default:item.user.username|default:"کاربر" }}</strong><span class="table-sub">{{ item.user_email }}</span></td>
+            <td>{{ item.user_message|truncatechars:95 }}</td>
+            <td>{{ item.created_at|date:'Y/m/d H:i' }}</td>
+            <td><span class="status-chip status-{{ item.status }}">{{ item.get_status_display }}</span></td>
+            <td>{{ item.admin_reply|default:"هنوز پاسخی ثبت نشده"|truncatechars:65 }}</td>
+            <td class="actions-cell"><a class="button button-outline button-small" href="{% url 'shop_memory_admin:communication_ticket_update' item.pk %}">مشاهده و پاسخ</a></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6"><div class="empty-state">هنوز پیامی از کاربران دریافت نشده است.</div></td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include 'shop_memory/admin_panel/pagination.html' %}
+</section>
+{% endblock %}
