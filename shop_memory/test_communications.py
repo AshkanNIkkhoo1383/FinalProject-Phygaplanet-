@@ -43,7 +43,8 @@ class MikeAdminContactFlowTests(TestCase):
         request.user = user
         request.session = session
         response = send_message(request)
-        return response.status_code, response.json()
+        payload = json.loads(response.content.decode("utf-8"))
+        return response.status_code, payload
 
     def test_common_persian_contact_admin_phrasings_are_recognized(self):
         for phrase in (
