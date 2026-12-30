@@ -321,6 +321,12 @@ class MikeProductFollowupRAGTests(TestCase):
         self.assertEqual(filters["max_price"], "10000000")
         self.assertEqual(filters["budget_input_unit"], "تومان")
 
+    def test_currencyless_english_budget_is_not_silently_ignored(self):
+        self.assertEqual(
+            MikeRAG._infer_price_filters("gift under 50"),
+            {"needs_currency": True},
+        )
+
     def test_gift_request_passes_hard_budget_and_stock_filters_to_retriever(self):
         answer = f"برای هدیه، «{self.product.name}» یک گزینه مناسب است."
         with (
