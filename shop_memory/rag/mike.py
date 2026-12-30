@@ -473,14 +473,31 @@ Rules:
                 )
             return {**base, "answer": answer}
 
-        release_question = any(term in text for term in (
-            "چه سالی", "سال انتشار", "تاریخ انتشار", "کی منتشر",
-            "کی اومد", "کی اومده", "چه سالی اومده", "release year",
-            "release date", "when was it released", "when did it come out",
+        release_year_question = any(term in text for term in (
+            "چه سالی", "سال انتشار", "چه سالی اومده", "release year",
         ))
-        if release_question:
+        exact_release_date_question = any(term in text for term in (
+            "توی چه تاریخی", "در چه تاریخی", "چه تاریخی",
+            "تاریخ دقیق", "تاریخ کامل", "تاریخ انتشار",
+            "تاریخ انتشارش", "چه روزی", "چه ماهی",
+            "کی منتشر", "کی اومد", "کی اومده",
+            "release date", "what date", "what day",
+            "when was it released", "when did it come out",
+        ))
+        if release_year_question or exact_release_date_question:
             release_year = getattr(product, "release_year", None)
-            if release_year:
+            if exact_release_date_question:
+                if release_year:
+                    answer = (
+                        f"تاریخ دقیق انتشار «{product_name}» (روز و ماه) در اطلاعات فروشگاه "
+                        f"ثبت نشده است؛ فقط سال انتشار، {release_year}، در کاتالوگ موجود است."
+                    )
+                else:
+                    answer = (
+                        f"تاریخ دقیق انتشار «{product_name}» در اطلاعات فروشگاه ثبت نشده است "
+                        "و سال انتشار آن هم در کاتالوگ فعلی موجود نیست."
+                    )
+            elif release_year:
                 answer = f"سال انتشار ثبت‌شده برای «{product_name}» برابر {release_year} است."
             else:
                 answer = f"سال انتشار «{product_name}» در اطلاعات فعلی محصول ثبت نشده است."
