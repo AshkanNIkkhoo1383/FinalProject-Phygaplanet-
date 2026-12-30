@@ -183,6 +183,22 @@ class RequestedProductAdminForm(forms.ModelForm):
 
 
 class ShopAnnouncementForm(forms.ModelForm):
+    starts_at = forms.DateTimeField(
+        required=False,
+        input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S"],
+        widget=forms.DateTimeInput(
+            attrs={"type": "datetime-local"},
+            format="%Y-%m-%dT%H:%M",
+        ),
+    )
+    ends_at = forms.DateTimeField(
+        required=False,
+        input_formats=["%Y-%m-%dT%H:%M", "%Y-%m-%dT%H:%M:%S"],
+        widget=forms.DateTimeInput(
+            attrs={"type": "datetime-local"},
+            format="%Y-%m-%dT%H:%M",
+        ),
+    )
     keywords_text = forms.CharField(
         label="کلیدواژه‌های مرتبط",
         required=False,
@@ -210,8 +226,6 @@ class ShopAnnouncementForm(forms.ModelForm):
         widgets = {
             "title": forms.TextInput(attrs={"placeholder": "مثلاً اطلاعیه ارسال سفارش‌ها"}),
             "body": forms.Textarea(attrs={"rows": 5, "placeholder": "متن اطلاعیه یا پیام اختصاصی..."}),
-            "starts_at": forms.DateTimeInput(attrs={"type": "datetime-local"}),
-            "ends_at": forms.DateTimeInput(attrs={"type": "datetime-local"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -240,7 +254,7 @@ class ShopAnnouncementForm(forms.ModelForm):
         obj = super().save(commit=False)
         obj.keywords = [
             item.strip()[:80]
-            for item in self.cleaned_data.get("keywords_text", "").split(",")
+            for item in self.cleaned_data.get("keywords_text", "").replace("،", ",").split(",")
             if item.strip()
         ][:30]
         if commit:
