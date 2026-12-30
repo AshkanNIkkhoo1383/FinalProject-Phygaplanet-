@@ -10,8 +10,10 @@ from shop_memory.admin_panel.forms import ShopAnnouncementForm
 from shop_memory.models import ShopAnnouncement, ShopSupportTicket
 from shop_memory.rag.mike import MikeRAG
 from shop_memory.views import (
+    CHAT_IDENTITY_KEY,
     CONTACT_ADMIN_PENDING_KEY,
     SESSION_HISTORY_KEY,
+    _bind_chat_identity,
     send_message,
 )
 
@@ -102,6 +104,29 @@ class MikeAdminContactFlowTests(TestCase):
         self.assertEqual(status, 200)
         self.assertIn("برای حساب کاربری دیگری", response["answer"])
         self.assertEqual(ShopSupportTicket.objects.count(), 0)
+
+    def test_switching_accounts_clears_previous_private_chat_and_pending_composition(self):
+        other_user = self.User.objects.create_user(
+            username="customer-switched",
+            email="switched@example.test",
+            password="test-password",
+        )
+        session = _SupportSession({
+            CHAT_IDENTITY_KEY: f"user:{self.customer.pk}",
+            SESSION_HISTORY_KEY: [
+                {"role": "assistant", "content": "پاسخ خصوصی ادمین برای کاربر اول"},
+            ],
+            CONTACT_ADMIN_PENDING_KEY: self.customer.pk,
+        })
+        request = self.factory.get("/mike/")
+        request.user = other_user
+        request.session = session
+
+        _bind_chat_identity(request)
+
+        self.assertNotIn(SESSION_HISTORY_KEY, session)
+        self.assertNotIn(CONTACT_ADMIN_PENDING_KEY, session)
+        self.assertEqual(session[CHAT_IDENTITY_KEY], f"user:{other_user.pk}")
 
     def test_admin_reply_is_returned_only_to_ticket_owner_and_hides_internal_note(self):
         other_customer = self.User.objects.create_user(
@@ -242,6 +267,11 @@ class ShopAdminCommunicationsPanelTests(TestCase):
             password="customer-password",
         )
         self.client.force_login(self.staff)
+
+    def test_non_staff_customer_cannot_open_admin_communications_panel(self):
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("shop_memory_admin:communications"))
+        self.assertEqual(response.status_code, 302)
 
     def test_communications_page_is_available_and_uses_its_templates(self):
         response = self.client.get(reverse("shop_memory_admin:communications"))
