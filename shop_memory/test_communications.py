@@ -53,6 +53,20 @@ class MikeAdminContactFlowTests(TestCase):
         self.assertTrue(session[CONTACT_ADMIN_PENDING_KEY])
         self.assertEqual(ShopSupportTicket.objects.count(), 0)
 
+    def test_natural_persian_message_for_admin_phrases_start_contact_flow(self):
+        for phrase in (
+            "یه پیام برای ادمین بگذار",
+            "می‌خوام برای ادمین پیام بگذارم",
+            "برای پشتیبانی پیام بگذار",
+        ):
+            with self.subTest(phrase=phrase):
+                session = _SupportSession()
+                status, response = self._send(self.customer, session, phrase)
+                self.assertEqual(status, 200)
+                self.assertEqual(response["status"], "answered")
+                self.assertIn("پیام بعدی", response["answer"])
+                self.assertTrue(session.get(CONTACT_ADMIN_PENDING_KEY))
+
     def test_next_message_is_saved_as_customer_ticket_with_recent_context(self):
         session = _SupportSession()
         self._send(self.customer, session, "می‌خواهم با ادمین صحبت کنم")
@@ -176,6 +190,49 @@ class MikeAdminAnnouncementTests(TestCase):
             "پیام جدید ادمین", None
         )
         self.assertEqual({item.pk for item in visible_anonymous}, {public.pk})
+
+    def test_topic_question_includes_matching_admin_announcement_in_mike_context(self):
+        ShopAnnouncement.objects.create(
+            title="اطلاعیه هزینه ارسال سفارش",
+            body="ارسال سفارش‌ها این هفته برای همه مشتریان رایگان است.",
+            audience=ShopAnnouncement.Audience.PUBLIC,
+            keywords=["ارسال", "هزینه", "رایگان"],
+        )
+        with (
+            patch("shop_memory.rag.mike.ShopScopeGuard.classify", return_value={
+                "decision": "in_scope", "reason": "Shop policy question",
+            }),
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[0.1, 0.2]),
+            patch("shop_memory.rag.mike.ShopRetriever.search_products", return_value=[]),
+            patch("shop_memory.rag.mike.ShopRetriever.search_knowledge", return_value=[]),
+            patch(
+                "shop_memory.rag.mike.LLMClient.chat",
+                return_value="طبق اطلاعیه ادمین، ارسال سفارش‌ها این هفته رایگان است.",
+            ) as llm_chat,
+        ):
+            result = MikeRAG.answer(
+                "هزینه ارسال سفارش چقدره؟",
+                user=self.customer_one,
+            )
+
+        self.assertEqual(result["status"], "answered")
+        prompt = llm_chat.call_args.args[0][-1]["content"]
+        self.assertIn('"admin_announcements"', prompt)
+        self.assertIn("ارسال سفارش‌ها این هفته برای همه مشتریان رایگان است", prompt)
+
+    def test_topic_question_never_receives_another_customers_private_announcement(self):
+        ShopAnnouncement.objects.create(
+            title="پیام درباره تخفیف",
+            body="کد محرمانه VIP-ONLY برای این مشتری است.",
+            audience=ShopAnnouncement.Audience.USER,
+            recipient=self.customer_two,
+            keywords=["تخفیف"],
+        )
+        visible = MikeRAG._find_relevant_announcements(
+            "کد تخفیف من چیه؟",
+            self.customer_one,
+        )
+        self.assertEqual(visible, [])
 
     def test_mike_displays_admin_notices_without_exposing_other_users_messages(self):
         ShopAnnouncement.objects.create(
