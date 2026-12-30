@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from decimal import Decimal, InvalidOperation
 from shop_memory.services.llm_client import LLMClient, LLMClientError
 from shop_memory.services.scope_guard import ShopScopeGuard
 from shop_memory.services.human_handoff import HumanHandoffService
@@ -67,6 +68,15 @@ Rules:
     Do not fill gaps from general model knowledge or invent biographical facts.
 19. For product specifications, prefer the live structured product fields and
     recorded description. If a field is missing, say it is not recorded.
+20. Describe an album's mood, atmosphere or emotional feel ONLY when supported
+    by an explicit mood/vibe field, mood-related product tags or description text,
+    or published knowledge that clearly refers to that exact album. A genre alone
+    is not enough to infer a mood. If no such evidence exists, say it is not
+    recorded; never invent adjectives such as sad, dreamy or energetic.
+21. Gift requests are for music-related merchandise in this shop. Respect every
+    parsed budget limit using live current prices, and only recommend in-stock
+    items inside the requested range. Do not treat the budget as an approximate
+    preference when the user gave a numeric range.
 """
 
     IN_SCOPE_DECISIONS = {"in_scope", "in_scope_shop", "shop"}
@@ -332,6 +342,233 @@ Rules:
                     return product_type
 
         return None
+
+    @classmethod
+    def _infer_price_filters(cls, query):
+        """Convert a Persian gift budget into the catalog's currency filters.
+
+        The shop catalog stores IRR. Persian shopping amounts without a named
+        currency are conventionally interpreted as toman; 1 toman = 10 IRR.
+        Explicit rial/toman or foreign-currency labels override that default.
+        """
+        raw = str(query or "")
+        normalized = raw.casefold().replace("ي", "ی").replace("ك", "ک")
+        digit_map = str.maketrans(
+            "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩",
+            "01234567890123456789",
+        )
+        normalized = normalized.translate(digit_map)
+        normalized = normalized.replace("٬", ",").replace("،", ",")
+        plain = cls._normalize_query_text(normalized)
+
+        is_gift = any(term in plain for term in (
+            "هدیه", "کادو", "gift", "بودجه هدیه", "کادویی",
+        ))
+        has_budget_context = any(term in plain for term in (
+            "بودجه", "رنج", "بازه", "قیمت", "تا", "بین", "الی",
+            "حداکثر", "حداقل", "زیر", "بالای", "کمتر از", "بیشتر از",
+            "budget", "price range", "under", "below", "up to", "between",
+        ))
+        if not is_gift or not has_budget_context:
+            return {}
+
+        currency_code = "IRR"
+        conversion = Decimal("10")
+        input_unit = "تومان"
+        if any(term in plain for term in ("ریال", "rial", "rials")):
+            conversion = Decimal("1")
+            input_unit = "ریال"
+        elif any(term in plain for term in ("تومان", "تومن", "tomans", "toman")):
+            conversion = Decimal("10")
+            input_unit = "تومان"
+        elif any(term in plain for term in ("usd", "دلار", "dollar", "dollars", "$")):
+            currency_code = "USD"
+            conversion = Decimal("1")
+            input_unit = "USD"
+        elif any(term in plain for term in ("eur", "یورو", "euro", "euros")):
+            currency_code = "EUR"
+            conversion = Decimal("1")
+            input_unit = "EUR"
+        elif not re.search(r"[\u0600-\u06FF]", plain):
+            # Do not guess a currency for currency-less English budgets.
+            return {}
+
+        amount_pattern = re.compile(
+            r"(?P<number>\d[\d,]*(?:\.\d+)?)\s*"
+            r"(?P<scale>میلیارد|میلیون|ملیون|هزار|billion|million|thousand|bn|m|k)?",
+            re.IGNORECASE,
+        )
+        scales = {
+            "هزار": Decimal("1000"),
+            "thousand": Decimal("1000"),
+            "k": Decimal("1000"),
+            "میلیون": Decimal("1000000"),
+            "ملیون": Decimal("1000000"),
+            "million": Decimal("1000000"),
+            "m": Decimal("1000000"),
+            "میلیارد": Decimal("1000000000"),
+            "billion": Decimal("1000000000"),
+            "bn": Decimal("1000000000"),
+        }
+        amounts = []
+        for match in amount_pattern.finditer(normalized):
+            try:
+                number = Decimal(match.group("number").replace(",", ""))
+            except (InvalidOperation, TypeError, ValueError):
+                continue
+            scale = (match.group("scale") or "").casefold()
+            multiplier = scales.get(scale, Decimal("1"))
+            amounts.append({
+                "value": number * multiplier,
+                "has_scale": bool(scale),
+                "scale": scale,
+                "start": match.start(),
+                "end": match.end(),
+            })
+            if len(amounts) >= 3:
+                break
+
+        if not amounts:
+            return {}
+
+        minimum = maximum = None
+        is_range = len(amounts) >= 2 and any(term in plain for term in (" تا ", " الی ", " بین ", " between ", "-"))
+        if is_range:
+            first, second = amounts[0], amounts[1]
+            first_value, second_value = first["value"], second["value"]
+            # Common shorthand: "500 تا 1 میلیون" means 500 هزار تا 1 میلیون.
+            if (
+                not first["has_scale"]
+                and first_value < Decimal("1000")
+                and second["value"] >= Decimal("100000")
+                and second["has_scale"]
+            ):
+                first_value *= Decimal("1000")
+            minimum, maximum = sorted((first_value, second_value))
+        else:
+            amount = amounts[0]["value"]
+            prefix = plain[:amounts[0]["start"]]
+            if any(term in prefix for term in ("حداقل", "بیشتر از", "بالای", "از ", "at least", "over", "more than")):
+                minimum = amount
+            else:
+                maximum = amount
+
+        filters = {"currency_code": currency_code}
+        if minimum is not None:
+            filters["min_price"] = str(minimum * conversion)
+        if maximum is not None:
+            filters["max_price"] = str(maximum * conversion)
+        filters["budget_input_unit"] = input_unit
+        return filters
+
+    @classmethod
+    def _is_gift_request(cls, query):
+        text = cls._normalize_query_text(query)
+        return any(term in text for term in ("هدیه", "کادو", "کادویی", "gift"))
+
+    @classmethod
+    def _gift_search_query(cls, query):
+        if not cls._is_gift_request(query):
+            return query
+        return (
+            f"{query} هدیه موسیقی برای طرفدار موسیقی کالای یادگاری "
+            "music fan gift souvenir physical album poster mug t-shirt hoodie collectible"
+        )[:2000]
+
+    @classmethod
+    def _is_album_mood_question(cls, query):
+        text = cls._normalize_query_text(query)
+        return any(term in text for term in (
+            "حس و حال", "حال و هوا", "فضای آلبوم", "فضای موسیقی",
+            "فضای آهنگ", "فضاش", "حسش", "مود آلبوم",
+            "mood", "vibe", "atmosphere", "what does it feel like",
+        ))
+
+    @classmethod
+    def _extract_product_mood(cls, memory):
+        product = memory.product
+        specifications = getattr(product, "specifications", None)
+        mood_keys = {
+            "mood", "vibe", "atmosphere", "albummood",
+            "حسوحال", "حالوهوا", "فضا", "فضایآلبوم",
+        }
+        values = []
+
+        def collect(value):
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    normalized_key = cls._normalize_query_text(key).replace(" ", "")
+                    if normalized_key in mood_keys and child not in (None, "", [], {}):
+                        values.append(str(child)[:400])
+                    elif isinstance(child, (dict, list, tuple)):
+                        collect(child)
+            elif isinstance(value, (list, tuple)):
+                for child in value:
+                    collect(child)
+
+        collect(specifications if isinstance(specifications, dict) else {})
+        mood_terms = (
+            "غمگین", "شاد", "آرام", "پر انرژی", "پرانرژی", "اعتراضی",
+            "عاشقانه", "نوستالژیک", "ملانکولیک", "تاریک", "رویاگونه",
+            "melancholic", "melancholy", "sad", "happy", "energetic",
+            "dreamy", "dark", "romantic", "nostalgic", "uplifting",
+            "relaxing", "aggressive", "atmospheric",
+        )
+        tags = getattr(product, "tags", []) or []
+        tag_text = " ".join(str(item) for item in (tags if isinstance(tags, list) else [tags]))
+        if not values:
+            for term in mood_terms:
+                if term in cls._normalize_query_text(tag_text):
+                    values.append(term)
+        description = " ".join((
+            str(getattr(product, "short_description", "") or ""),
+            str(getattr(product, "description", "") or ""),
+        ))
+        normalized_description = cls._normalize_query_text(description)
+        if not values and any(term in normalized_description for term in mood_terms):
+            values.append(cls._clip(description, 600))
+        return "; ".join(values[:5])
+
+    @classmethod
+    def _product_has_mood_evidence(cls, memory):
+        return bool(cls._extract_product_mood(memory))
+
+    @classmethod
+    def _filter_album_mood_knowledge(cls, query, products, knowledge):
+        if not cls._is_album_mood_question(query):
+            return knowledge
+        album_names = set()
+        for memory in products:
+            product = memory.product
+            for value in (
+                getattr(product, "album_name", ""),
+                getattr(product, "name", ""),
+            ):
+                normalized = cls._normalize_query_text(value)
+                if len(normalized) >= 4:
+                    album_names.add(normalized)
+        relevant = []
+        mood_terms = (
+            "غمگین", "شاد", "آرام", "پرانرژی", "اعتراضی",
+            "عاشقانه", "نوستالژیک", "ملانکولیک", "تاریک",
+            "melancholic", "sad", "happy", "energetic", "dreamy",
+            "dark", "romantic", "nostalgic", "uplifting", "atmospheric",
+            "حس و حال", "فضا", "mood", "vibe", "atmosphere",
+        )
+        for chunk in knowledge:
+            document = getattr(chunk, "document", None)
+            evidence = cls._normalize_query_text(" ".join((
+                getattr(document, "title", ""),
+                getattr(document, "question", ""),
+                getattr(document, "answer", ""),
+                getattr(document, "content", ""),
+                getattr(chunk, "content", ""),
+            )))
+            if any(name in evidence for name in album_names) and any(
+                term in evidence for term in mood_terms
+            ):
+                relevant.append(chunk)
+        return relevant
 
     @classmethod
     def _mentioned_product_ids(cls, products, answer):
