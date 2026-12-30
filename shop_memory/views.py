@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 SESSION_HISTORY_KEY = "phygaplanet_mike_history"
 CONTACT_ADMIN_PENDING_KEY = "phygaplanet_mike_contact_admin_pending"
+CHAT_IDENTITY_KEY = "phygaplanet_mike_chat_identity"
 MAX_STORED_MESSAGES = 12
 MAX_USER_MESSAGE_LENGTH = 2000
 MAX_ASSISTANT_HISTORY_LENGTH = 4000
@@ -67,6 +68,29 @@ def _safe_history(raw_history):
         cleaned.append(cleaned_item)
 
     return cleaned[-MAX_STORED_MESSAGES:]
+
+
+def _bind_chat_identity(request):
+    """Keep session chat history and pending support messages private to one account."""
+    user = getattr(request, "user", None)
+    if user is not None and getattr(user, "is_authenticated", False):
+        identity = f"user:{user.pk}"
+    else:
+        identity = "anonymous"
+
+    previous_identity = request.session.get(CHAT_IDENTITY_KEY)
+    if previous_identity is None:
+        # Legacy chat sessions have no owner marker. Clear them once rather
+        # than risking showing a previous account's private support replies.
+        request.session.pop(SESSION_HISTORY_KEY, None)
+        request.session.pop(CONTACT_ADMIN_PENDING_KEY, None)
+        request.session[CHAT_IDENTITY_KEY] = identity
+        request.session.modified = True
+    elif str(previous_identity) != identity:
+        request.session.pop(SESSION_HISTORY_KEY, None)
+        request.session.pop(CONTACT_ADMIN_PENDING_KEY, None)
+        request.session[CHAT_IDENTITY_KEY] = identity
+        request.session.modified = True
 
 
 def _json_error(status, answer, http_status):
@@ -191,6 +215,7 @@ def _handle_contact_admin_flow(request, query, history):
 @require_GET
 @never_cache
 def chat_page(request):
+    _bind_chat_identity(request)
     history = _safe_history(request.session.get(SESSION_HISTORY_KEY, []))
     return render(request, "shop_memory/mike_chat.html", {
         "chat_history": history,
@@ -273,6 +298,7 @@ def send_message(request):
     if request.session.session_key is None:
         request.session.create()
 
+    _bind_chat_identity(request)
     history = _safe_history(request.session.get(SESSION_HISTORY_KEY, []))
     prior_history = history[-8:]
 
