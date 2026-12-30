@@ -646,7 +646,8 @@ Rules:
                 " ".join(str(value) for value in (item.keywords or [])),
             )))
             score = sum(1 for token in tokens if token in searchable)
-            if score:
+            minimum_score = 1 if len(tokens) == 1 else 2
+            if score >= minimum_score:
                 matches.append((score, item))
         matches.sort(key=lambda pair: (-pair[0], -pair[1].created_at.timestamp()))
         return [item for _score, item in matches[:4]]
