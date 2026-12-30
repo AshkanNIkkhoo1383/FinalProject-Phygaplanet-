@@ -18,6 +18,8 @@ class ShopMemoryAdminPanelStructureTests(SimpleTestCase):
             "shop_memory/admin_panel/requested_product_form.html",
             "shop_memory/admin_panel/handoffs.html",
             "shop_memory/admin_panel/handoff_update.html",
+            "shop_memory/admin_panel/communications.html",
+            "shop_memory/admin_panel/communication_ticket.html",
             "shop_memory/admin_panel/llm_configurations.html",
             "shop_memory/admin_panel/llm_form.html",
             "admin/base_site.html",
@@ -39,9 +41,11 @@ class ShopMemoryAdminPanelStructureTests(SimpleTestCase):
                 "shop_memory_admin:requested_product_update", kwargs={"pk": 1}
             ),
             "handoffs": reverse("shop_memory_admin:handoffs"),
+            "communications": reverse("shop_memory_admin:communications"),
             "llm": reverse("shop_memory_admin:llm_configurations"),
         }
         self.assertEqual(routes["dashboard"], "/staff/shop-memory/")
+        self.assertEqual(routes["communications"], "/staff/shop-memory/communications/")
         self.assertEqual(routes["llm"], "/staff/shop-memory/llm/")
         self.assertEqual(reverse("mike_chat:page"), "/mike/")
         self.assertIn("/memories/1/edit/", routes["product_edit"])
