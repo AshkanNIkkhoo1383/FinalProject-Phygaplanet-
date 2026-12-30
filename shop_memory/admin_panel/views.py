@@ -406,7 +406,7 @@ def communication_ticket_update(request, pk):
                 obj.replied_by = request.user
                 if obj.admin_reply != previous_reply or not obj.replied_at:
                     obj.replied_at = timezone.now()
-                if obj.status == ShopSupportTicket.Status.PENDING:
+                if obj.admin_reply != previous_reply and obj.status != ShopSupportTicket.Status.CLOSED:
                     obj.status = ShopSupportTicket.Status.ANSWERED
             obj.save()
             messages.success(request, "درخواست کاربر به‌روزرسانی شد. پاسخ ادمین در گفت‌وگوی مایک برای کاربر قابل دریافت است.")
