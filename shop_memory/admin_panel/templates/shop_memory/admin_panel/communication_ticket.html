@@ -1,0 +1,60 @@
+{% extends 'shop_memory/admin_panel/base.html' %}
+{% block title %}پاسخ به پیام کاربر{% endblock %}
+{% block page_heading %}گفت‌وگو با کاربر و پاسخ پشتیبانی{% endblock %}
+{% block content %}
+<div class="intro-with-action page-intro">
+  <div><span class="pill pill-pink">CUSTOMER SUPPORT</span><p>پیام کاربر را بخوان و پاسخ قابل نمایش در گفت‌وگوی MIKE را بنویس.</p></div>
+  <a class="button button-ghost" href="{% url 'shop_memory_admin:communications' %}">بازگشت به صندوق پیام‌ها</a>
+</div>
+
+<section class="panel request-detail">
+  <div class="panel-heading">
+    <div><span class="section-kicker">CUSTOMER MESSAGE</span><h3>{{ ticket.user_name|default:ticket.user.username|default:"کاربر" }}</h3></div>
+    <span class="status-chip status-{{ ticket.status }}">{{ ticket.get_status_display }}</span>
+  </div>
+  <div class="detail-meta">
+    <span>ایمیل: {{ ticket.user_email|default:"ثبت نشده" }}</span>
+    <span>تاریخ: {{ ticket.created_at|date:'Y/m/d H:i' }}</span>
+    <span>کد پیگیری: {{ ticket.reference_id }}</span>
+  </div>
+  <blockquote>{{ ticket.user_message|linebreaksbr }}</blockquote>
+</section>
+
+{% if ticket.conversation_context %}
+<section class="panel" style="margin-top:15px">
+  <div class="panel-heading"><div><span class="section-kicker">CHAT CONTEXT</span><h3>چند پیام آخر گفت‌وگو با مایک</h3></div></div>
+  {% for item in ticket.conversation_context %}
+    <div class="compact-row">
+      <div class="compact-icon {% if item.role == 'user' %}pink-icon{% else %}purple-icon{% endif %}">{% if item.role == 'user' %}U{% else %}M{% endif %}</div>
+      <div class="compact-main"><strong>{% if item.role == 'user' %}کاربر{% else %}مایک{% endif %}</strong><small>{{ item.content|truncatechars:320 }}</small></div>
+    </div>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="panel form-panel" style="margin-top:15px">
+  <div class="panel-heading"><div><span class="section-kicker">ADMIN REPLY</span><h3>نوشتن پاسخ برای کاربر</h3></div></div>
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="form-errors">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="form-grid">
+      {% for field in form %}
+        <div class="form-field {% if field.name == 'admin_reply' or field.name == 'internal_note' %}wide{% endif %}">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<small class="help-text">{{ field.help_text }}</small>{% endif %}
+          {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="notice-box"><strong>تفاوت دو کادر:</strong><p>«پاسخ قابل‌نمایش برای کاربر» از طریق MIKE در اختیار مشتری قرار می‌گیرد. «یادداشت داخلی» فقط برای تیم ادمین است و به کاربر نمایش داده نمی‌شود.</p></div>
+    <div class="form-actions">
+      <button class="button button-primary" type="submit">ذخیره پاسخ</button>
+      <a class="button button-ghost" href="{% url 'shop_memory_admin:communications' %}">بازگشت</a>
+    </div>
+  </form>
+  {% if ticket.admin_reply %}
+    <div class="classification-note"><strong>پاسخ فعلی:</strong><p>{{ ticket.admin_reply|linebreaksbr }}</p><small>{{ ticket.replied_at|date:'Y/m/d H:i'|default:"" }} · {{ ticket.replied_by.username|default:"ادمین" }}</small></div>
+  {% endif %}
+</section>
+{% endblock %}
