@@ -7,6 +7,7 @@ from django.test import SimpleTestCase, TestCase
 from shop.models import Category, Product
 from shop_memory.models import ProductMemory
 from shop_memory.rag.mike import MikeRAG
+from shop_memory.rag.retriever import ShopRetriever
 from shop_memory.services.scope_guard import ShopScopeGuard
 from shop_memory.views import _safe_history
 
@@ -118,8 +119,9 @@ class MikeProductFollowupRAGTests(TestCase):
             category=category,
             product_type="album",
             status="published",
-            price=Decimal("250000"),
+            price=Decimal("7000000"),
             currency_code="IRR",
+            stock_quantity=5,
             artist_name="Artist Example",
             album_name="Example Album",
             release_year=1998,
@@ -325,6 +327,36 @@ class MikeProductFollowupRAGTests(TestCase):
         self.assertEqual(
             MikeRAG._infer_price_filters("gift under 50"),
             {"needs_currency": True},
+        )
+
+    def test_gift_budget_filters_real_catalog_rows_by_price_and_stock(self):
+        expensive = Product.objects.create(
+            name="محصول خارج از بودجه آزمون",
+            category=self.product.category,
+            product_type="mug",
+            status="published",
+            price=Decimal("12000000"),
+            currency_code="IRR",
+            stock_quantity=5,
+        )
+        ProductMemory.objects.create(
+            product=expensive,
+            searchable_text="محصول خارج از بودجه آزمون",
+            index_status=ProductMemory.IndexStatus.READY,
+        )
+        queryset = ProductMemory.objects.filter(
+            product__status="published",
+            product__category__is_active=True,
+        ).select_related("product", "product__category")
+        matching = ShopRetriever._apply_product_filters(queryset, {
+            "currency_code": "IRR",
+            "min_price": "5000000",
+            "max_price": "10000000",
+            "in_stock": True,
+        })
+        self.assertEqual(
+            list(matching.values_list("product_id", flat=True)),
+            [self.product.pk],
         )
 
     def test_gift_request_passes_hard_budget_and_stock_filters_to_retriever(self):
