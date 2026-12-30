@@ -662,6 +662,26 @@ Rules:
         }
 
     @classmethod
+    def _announcement_response(cls, announcements):
+        if not announcements:
+            answer = "در حال حاضر اطلاعیه یا پیام فعالی از ادمین برای نمایش پیدا نکردم."
+        else:
+            lines = ["پیام ادمین مرتبط با این موضوع:"]
+            for item in announcements:
+                lines.append(
+                    f"«{item.title}» ({item.created_at:%Y-%m-%d}): {item.body}"
+                )
+            answer = "\n\n".join(lines)
+        return {
+            "status": "answered",
+            "answer": answer,
+            "product_ids": [],
+            "knowledge_ids": [],
+            "retrieved_product_count": 0,
+            "retrieved_chunk_count": 0,
+        }
+
+    @classmethod
     def _is_support_reply_question(cls, query):
         text = cls._normalize_query_text(query)
         return any(term in text for term in (
