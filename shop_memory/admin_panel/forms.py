@@ -276,3 +276,12 @@ class ShopSupportTicketReplyForm(forms.ModelForm):
             is_staff=True, is_active=True
         ).order_by("username")
         self.fields["assigned_to"].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        if (
+            cleaned.get("status") == ShopSupportTicket.Status.ANSWERED
+            and not (cleaned.get("admin_reply") or "").strip()
+        ):
+            self.add_error("admin_reply", "برای ثبت وضعیت پاسخ‌داده‌شده، متن پاسخ به کاربر را بنویس.")
+        return cleaned
