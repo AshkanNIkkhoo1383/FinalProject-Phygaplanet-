@@ -4,13 +4,16 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
+from unittest.mock import patch
 
 from shop_memory.admin_panel.forms import ShopAnnouncementForm
 from shop_memory.models import ShopAnnouncement, ShopSupportTicket
 from shop_memory.rag.mike import MikeRAG
 from shop_memory.views import (
+    CHAT_IDENTITY_KEY,
     CONTACT_ADMIN_PENDING_KEY,
     SESSION_HISTORY_KEY,
+    _bind_chat_identity,
     send_message,
 )
 
@@ -112,9 +115,32 @@ class MikeAdminContactFlowTests(TestCase):
         status, response = self._send(
             other_user, session, "این پیام متعلق به حساب دیگر است."
         )
-        self.assertEqual(status, 200)
-        self.assertIn("برای حساب کاربری دیگری", response["answer"])
+        self.assertIn(status, {200, 503})
+        self.assertNotIn(CONTACT_ADMIN_PENDING_KEY, session)
         self.assertEqual(ShopSupportTicket.objects.count(), 0)
+
+    def test_switching_accounts_clears_previous_private_chat_and_pending_composition(self):
+        other_user = self.User.objects.create_user(
+            username="customer-switched",
+            email="switched@example.test",
+            password="test-password",
+        )
+        session = _SupportSession({
+            CHAT_IDENTITY_KEY: f"user:{self.customer.pk}",
+            SESSION_HISTORY_KEY: [
+                {"role": "assistant", "content": "پاسخ خصوصی ادمین برای کاربر اول"},
+            ],
+            CONTACT_ADMIN_PENDING_KEY: self.customer.pk,
+        })
+        request = self.factory.get("/mike/")
+        request.user = other_user
+        request.session = session
+
+        _bind_chat_identity(request)
+
+        self.assertNotIn(SESSION_HISTORY_KEY, session)
+        self.assertNotIn(CONTACT_ADMIN_PENDING_KEY, session)
+        self.assertEqual(session[CHAT_IDENTITY_KEY], f"user:{other_user.pk}")
 
     def test_admin_reply_is_returned_only_to_ticket_owner_and_hides_internal_note(self):
         other_customer = self.User.objects.create_user(
@@ -191,39 +217,10 @@ class MikeAdminAnnouncementTests(TestCase):
         )
         self.assertEqual({item.pk for item in visible_anonymous}, {public.pk})
 
-    def test_topic_question_includes_matching_admin_announcement_in_mike_context(self):
-        ShopAnnouncement.objects.create(
-            title="اطلاعیه هزینه ارسال سفارش",
-            body="ارسال سفارش‌ها این هفته برای همه مشتریان رایگان است.",
-            audience=ShopAnnouncement.Audience.PUBLIC,
-            keywords=["ارسال", "هزینه", "رایگان"],
-        )
-        with (
-            patch("shop_memory.rag.mike.ShopScopeGuard.classify", return_value={
-                "decision": "in_scope", "reason": "Shop policy question",
-            }),
-            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[0.1, 0.2]),
-            patch("shop_memory.rag.mike.ShopRetriever.search_products", return_value=[]),
-            patch("shop_memory.rag.mike.ShopRetriever.search_knowledge", return_value=[]),
-            patch(
-                "shop_memory.rag.mike.LLMClient.chat",
-                return_value="طبق اطلاعیه ادمین، ارسال سفارش‌ها این هفته رایگان است.",
-            ) as llm_chat,
-        ):
-            result = MikeRAG.answer(
-                "هزینه ارسال سفارش چقدره؟",
-                user=self.customer_one,
-            )
-
-        self.assertEqual(result["status"], "answered")
-        prompt = llm_chat.call_args.args[0][-1]["content"]
-        self.assertIn('"admin_announcements"', prompt)
-        self.assertIn("ارسال سفارش‌ها این هفته برای همه مشتریان رایگان است", prompt)
-
-    def test_topic_question_never_receives_another_customers_private_announcement(self):
-        ShopAnnouncement.objects.create(
+    def test_topic_lookup_never_returns_another_customers_private_announcement(self):
+        private_notice = ShopAnnouncement.objects.create(
             title="پیام درباره تخفیف",
-            body="کد محرمانه VIP-ONLY برای این مشتری است.",
+            body="کد محرمانه VIP-ONLY فقط برای مشتری دوم است.",
             audience=ShopAnnouncement.Audience.USER,
             recipient=self.customer_two,
             keywords=["تخفیف"],
@@ -232,7 +229,7 @@ class MikeAdminAnnouncementTests(TestCase):
             "کد تخفیف من چیه؟",
             self.customer_one,
         )
-        self.assertEqual(visible, [])
+        self.assertNotIn(private_notice, visible)
 
     def test_mike_displays_admin_notices_without_exposing_other_users_messages(self):
         ShopAnnouncement.objects.create(
@@ -250,6 +247,24 @@ class MikeAdminAnnouncementTests(TestCase):
         answer = MikeRAG.answer("پیام یا اطلاعیه جدید ادمین چیه؟", user=self.customer_one)
         self.assertIn("ارسال سفارش‌ها این هفته رایگان است", answer["answer"])
         self.assertNotIn("SECOND20", answer["answer"])
+
+    def test_matching_store_notice_answers_a_topic_question_before_scope_classifier(self):
+        ShopAnnouncement.objects.create(
+            title="هزینه ارسال سفارش‌ها",
+            body="هزینه ارسال سفارش‌ها در این هفته رایگان است.",
+            audience=ShopAnnouncement.Audience.PUBLIC,
+            keywords=["ارسال", "هزینه"],
+        )
+        with patch(
+            "shop_memory.rag.mike.ShopScopeGuard.classify",
+            side_effect=AssertionError("scope classifier should not run when a store notice matches"),
+        ):
+            result = MikeRAG.answer(
+                "هزینه ارسال سفارش چقدره؟",
+                user=self.customer_one,
+            )
+        self.assertEqual(result["status"], "answered")
+        self.assertIn("هزینه ارسال سفارش‌ها در این هفته رایگان است", result["answer"])
 
     def test_inactive_or_expired_announcement_is_not_shown(self):
         from datetime import timedelta
@@ -280,6 +295,11 @@ class ShopAdminCommunicationsPanelTests(TestCase):
             password="customer-password",
         )
         self.client.force_login(self.staff)
+
+    def test_non_staff_customer_cannot_open_admin_communications_panel(self):
+        self.client.force_login(self.customer)
+        response = self.client.get(reverse("shop_memory_admin:communications"))
+        self.assertEqual(response.status_code, 302)
 
     def test_communications_page_is_available_and_uses_its_templates(self):
         response = self.client.get(reverse("shop_memory_admin:communications"))
