@@ -14,6 +14,7 @@ from shop_memory.views import (
     CONTACT_ADMIN_PENDING_KEY,
     SESSION_HISTORY_KEY,
     _bind_chat_identity,
+    _is_contact_admin_request,
     send_message,
 )
 
@@ -43,6 +44,16 @@ class MikeAdminContactFlowTests(TestCase):
         request.session = session
         response = send_message(request)
         return response.status_code, response.json()
+
+    def test_common_persian_contact_admin_phrasings_are_recognized(self):
+        for phrase in (
+            "می‌خواهم با ادمین صحبت کنم",
+            "میخاوم با ادمین صحبت کنم",
+            "می‌خوام با پشتیبانی حرف بزنم",
+            "یه پیام برای ادمین دارم",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(_is_contact_admin_request(phrase))
 
     def test_contact_phrase_asks_for_message_before_creating_ticket(self):
         session = _SupportSession()
