@@ -81,7 +81,8 @@ def _is_contact_admin_request(message):
     value = value.replace("ي", "ی").replace("ك", "ک").replace("\u200c", " ")
     value = " ".join(value.split())
     phrases = (
-        "با ادمین صحبت", "با مدیر صحبت", "با پشتیبانی صحبت",
+        "با ادمین صحبت", "با ادمین حرف", "با مدیر صحبت",
+        "با پشتیبانی صحبت", "با پشتیبانی حرف",
         "میخوام با ادمین", "می خواهم با ادمین", "می خوام با ادمین",
         "میخوام با مدیر", "میخوام با پشتیبانی",
         "به ادمین پیام", "پیام به ادمین", "ارتباط با ادمین",
@@ -103,14 +104,16 @@ def _save_chat_exchange(request, history, query, answer):
 
 def _handle_contact_admin_flow(request, query, history):
     user = request.user if request.user.is_authenticated else None
-    pending = bool(request.session.get(CONTACT_ADMIN_PENDING_KEY))
+    pending_owner_id = request.session.get(CONTACT_ADMIN_PENDING_KEY)
+    pending = pending_owner_id is not None
 
     if pending:
         request.session.pop(CONTACT_ADMIN_PENDING_KEY, None)
-        if user is None:
+        if user is None or str(user.pk) != str(pending_owner_id):
             answer = (
-                "برای ثبت پیام و ارتباط مستقیم با ادمین باید وارد حساب کاربری شوی. "
-                "پس از ورود دوباره به مایک بگو می‌خواهم با ادمین صحبت کنم."
+                "این درخواست ارتباط با ادمین برای حساب کاربری دیگری شروع شده بود. "
+                "برای حفظ حریم خصوصی، پیام فعلی ثبت نشد. با حساب خودت دوباره بگو "
+                "«می‌خواهم با ادمین صحبت کنم» تا درخواست تازه‌ای شروع شود."
             )
             _save_chat_exchange(request, history, query, answer)
             return JsonResponse({
@@ -139,7 +142,7 @@ def _handle_contact_admin_flow(request, query, history):
             )
         except Exception:
             logger.exception("Could not save customer message for admin")
-            request.session[CONTACT_ADMIN_PENDING_KEY] = True
+            request.session[CONTACT_ADMIN_PENDING_KEY] = user.pk
             return _json_error(
                 "temporarily_unavailable",
                 "ثبت پیام به ادمین انجام نشد. پیام را از دست ندادم؛ لطفاً دوباره ارسالش کن.",
@@ -169,7 +172,7 @@ def _handle_contact_admin_flow(request, query, history):
                 "بعد از ورود، همین‌جا به من بگو «می‌خواهم با ادمین صحبت کنم»."
             )
         else:
-            request.session[CONTACT_ADMIN_PENDING_KEY] = True
+            request.session[CONTACT_ADMIN_PENDING_KEY] = user.pk
             request.session.modified = True
             answer = (
                 "حتماً! من پیام را برای ادمین ثبت می‌کنم. "
