@@ -142,7 +142,8 @@ Only classify it.
         text = cls._normalize_text(message)
         if any(term in text for term in (
             "اطلاعیه", "اعلان", "پیام ادمین", "پیام مدیر",
-            "پیام پشتیبانی", "خبر فروشگاه", "announcement",
+            "پیام پشتیبانی", "پیام جدید", "از ادمین",
+            "از طرف فروشگاه", "خبر فروشگاه", "announcement",
             "admin message", "store update", "shop notice",
         )):
             return True
