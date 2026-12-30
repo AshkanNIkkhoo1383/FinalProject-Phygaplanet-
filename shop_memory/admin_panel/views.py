@@ -17,6 +17,8 @@ from shop_memory.models import (
     RequestedProduct,
     HumanHandoffRequest,
     LLMConfiguration,
+    ShopAnnouncement,
+    ShopSupportTicket,
 )
 from shop_memory.manager import ShopMemoryManager
 from shop_memory.services.llm_client import LLMClient, LLMClientError
@@ -29,6 +31,8 @@ from .forms import (
     LLMConfigurationForm,
     ProductMemoryAdminForm,
     RequestedProductAdminForm,
+    ShopAnnouncementForm,
+    ShopSupportTicketReplyForm,
 )
 
 LOGIN_URL = "/admin/login/"
@@ -48,6 +52,9 @@ def _pagination_query(request):
 @staff_member_required(login_url=LOGIN_URL)
 def dashboard(request):
     pending_handoffs = HumanHandoffRequest.objects.filter(status=HumanHandoffRequest.Status.PENDING).count()
+    pending_support_tickets = ShopSupportTicket.objects.filter(
+        status=ShopSupportTicket.Status.PENDING
+    ).count()
     context = {
         "product_memory_count": ProductMemory.objects.count(),
         "frequent_count": ProductMemory.objects.filter(memory_level="frequent").count(),
@@ -57,8 +64,11 @@ def dashboard(request):
         "pending_chunks": KnowledgeChunk.objects.filter(is_embedded=False).count(),
         "requested_count": RequestedProduct.objects.count(),
         "pending_handoffs": pending_handoffs,
+        "pending_support_tickets": pending_support_tickets,
+        "active_announcements": ShopAnnouncement.objects.filter(is_active=True).count(),
         "active_llm": LLMConfiguration.objects.filter(is_active=True).first(),
         "recent_handoffs": HumanHandoffRequest.objects.select_related("user").order_by("-created_at")[:6],
+        "recent_support_tickets": ShopSupportTicket.objects.select_related("user").order_by("-created_at")[:5],
         "recent_knowledge": KnowledgeDocument.objects.order_by("-updated_at")[:5],
     }
     return render(request, "shop_memory/admin_panel/dashboard.html", context)
@@ -337,3 +347,73 @@ def llm_test(request, pk):
     except LLMClientError as exc:
         messages.error(request, f"اتصال ناموفق بود: {exc}")
     return redirect("shop_memory_admin:llm_configurations")
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def communications(request):
+    announcement_form = ShopAnnouncementForm()
+    if request.method == "POST" and request.POST.get("action") == "create_announcement":
+        announcement_form = ShopAnnouncementForm(request.POST)
+        if announcement_form.is_valid():
+            announcement = announcement_form.save(commit=False)
+            announcement.created_by = request.user
+            announcement.save()
+            messages.success(request, "پیام ادمین ذخیره شد و مایک می‌تواند آن را به مخاطب مربوط نمایش دهد.")
+            return redirect("shop_memory_admin:communications")
+
+    tickets = ShopSupportTicket.objects.select_related(
+        "user", "assigned_to", "replied_by"
+    ).order_by("-created_at")
+    selected_status = request.GET.get("status", "")
+    if selected_status in {choice[0] for choice in ShopSupportTicket.Status.choices}:
+        tickets = tickets.filter(status=selected_status)
+    query = request.GET.get("q", "").strip()
+    if query:
+        tickets = tickets.filter(
+            Q(user_name__icontains=query)
+            | Q(user_email__icontains=query)
+            | Q(user_message__icontains=query)
+            | Q(reference_id__icontains=query)
+        )
+
+    return render(request, "shop_memory/admin_panel/communications.html", {
+        "announcement_form": announcement_form,
+        "announcements": ShopAnnouncement.objects.select_related(
+            "recipient", "created_by"
+        ).order_by("-created_at")[:12],
+        "page_obj": _paginate(request, tickets, per_page=10),
+        "status": selected_status,
+        "q": query,
+        "pagination_query": _pagination_query(request),
+        "pending_count": ShopSupportTicket.objects.filter(
+            status=ShopSupportTicket.Status.PENDING
+        ).count(),
+    })
+
+
+@staff_member_required(login_url=LOGIN_URL)
+def communication_ticket_update(request, pk):
+    ticket = get_object_or_404(
+        ShopSupportTicket.objects.select_related("user", "assigned_to", "replied_by"),
+        pk=pk,
+    )
+    if request.method == "POST":
+        form = ShopSupportTicketReplyForm(request.POST, instance=ticket)
+        if form.is_valid():
+            previous_reply = ticket.admin_reply
+            obj = form.save(commit=False)
+            if obj.admin_reply.strip():
+                obj.replied_by = request.user
+                if obj.admin_reply != previous_reply or not obj.replied_at:
+                    obj.replied_at = timezone.now()
+                if obj.status == ShopSupportTicket.Status.PENDING:
+                    obj.status = ShopSupportTicket.Status.ANSWERED
+            obj.save()
+            messages.success(request, "درخواست کاربر به‌روزرسانی شد. پاسخ ادمین در گفت‌وگوی مایک برای کاربر قابل دریافت است.")
+            return redirect("shop_memory_admin:communication_ticket_update", pk=ticket.pk)
+    else:
+        form = ShopSupportTicketReplyForm(instance=ticket)
+    return render(request, "shop_memory/admin_panel/communication_ticket.html", {
+        "ticket": ticket,
+        "form": form,
+    })
