@@ -87,6 +87,21 @@ class MikeAdminContactFlowTests(TestCase):
         self.assertIn("وارد حساب", response["answer"])
         self.assertEqual(ShopSupportTicket.objects.count(), 0)
 
+    def test_pending_contact_request_cannot_be_submitted_under_another_account(self):
+        other_user = self.User.objects.create_user(
+            username="customer-changed",
+            email="changed@example.test",
+            password="test-password",
+        )
+        session = _SupportSession()
+        self._send(self.customer, session, "می‌خواهم با ادمین صحبت کنم")
+        status, response = self._send(
+            other_user, session, "این پیام متعلق به حساب دیگر است."
+        )
+        self.assertEqual(status, 200)
+        self.assertIn("برای حساب کاربری دیگری", response["answer"])
+        self.assertEqual(ShopSupportTicket.objects.count(), 0)
+
     def test_admin_reply_is_returned_only_to_ticket_owner_and_hides_internal_note(self):
         other_customer = self.User.objects.create_user(
             username="customer-two",
