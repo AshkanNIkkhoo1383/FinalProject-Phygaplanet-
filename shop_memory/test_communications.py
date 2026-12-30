@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
+from unittest.mock import patch
 
 from shop_memory.admin_panel.forms import ShopAnnouncementForm
 from shop_memory.models import ShopAnnouncement, ShopSupportTicket
@@ -193,6 +194,24 @@ class MikeAdminAnnouncementTests(TestCase):
         answer = MikeRAG.answer("پیام یا اطلاعیه جدید ادمین چیه؟", user=self.customer_one)
         self.assertIn("ارسال سفارش‌ها این هفته رایگان است", answer["answer"])
         self.assertNotIn("SECOND20", answer["answer"])
+
+    def test_matching_store_notice_answers_a_topic_question_before_scope_classifier(self):
+        ShopAnnouncement.objects.create(
+            title="هزینه ارسال سفارش‌ها",
+            body="هزینه ارسال سفارش‌ها در این هفته رایگان است.",
+            audience=ShopAnnouncement.Audience.PUBLIC,
+            keywords=["ارسال", "هزینه"],
+        )
+        with patch(
+            "shop_memory.rag.mike.ShopScopeGuard.classify",
+            side_effect=AssertionError("scope classifier should not run when a store notice matches"),
+        ):
+            result = MikeRAG.answer(
+                "هزینه ارسال سفارش چقدره؟",
+                user=self.customer_one,
+            )
+        self.assertEqual(result["status"], "answered")
+        self.assertIn("هزینه ارسال سفارش‌ها در این هفته رایگان است", result["answer"])
 
     def test_inactive_or_expired_announcement_is_not_shown(self):
         from datetime import timedelta
