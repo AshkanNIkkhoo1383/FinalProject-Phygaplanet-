@@ -57,6 +57,11 @@ class MikeProductFollowupScopeTests(SimpleTestCase):
         self.assertFalse(ShopScopeGuard.is_product_followup("چه زمانی منتشر شده؟", []))
         self.assertFalse(ShopScopeGuard.is_product_followup("حس و حال آلبوم چیه؟", []))
 
+    def test_generic_computer_specifications_do_not_use_album_context(self):
+        self.assertFalse(
+            ShopScopeGuard.is_product_followup("مشخصات کامپیوتر چیه؟", self.history)
+        )
+
     def test_music_gift_with_price_range_is_obvious_shop_request(self):
         self.assertTrue(
             ShopScopeGuard._is_obvious_shop_request(
