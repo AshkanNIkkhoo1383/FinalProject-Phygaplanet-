@@ -723,3 +723,122 @@ class ProductRequestEvent(models.Model):
                 fields=["user", "created_at"]
             )
         ]
+
+
+# =====================================================
+# 6. Admin announcements and customer support inbox
+# =====================================================
+
+class ShopAnnouncement(models.Model):
+    class Audience(models.TextChoices):
+        PUBLIC = "public", "All customers"
+        USER = "user", "One customer"
+
+    title = models.CharField(max_length=180)
+    body = models.TextField()
+    audience = models.CharField(
+        max_length=12,
+        choices=Audience.choices,
+        default=Audience.PUBLIC,
+    )
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="shop_announcements",
+    )
+    keywords = models.JSONField(default=list, blank=True)
+    is_active = models.BooleanField(default=True)
+    starts_at = models.DateTimeField(null=True, blank=True)
+    ends_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_shop_announcements",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+
+        if self.audience == self.Audience.USER and not self.recipient_id:
+            raise ValidationError({"recipient": "برای پیام اختصاصی باید کاربر را انتخاب کنی."})
+        if self.audience == self.Audience.PUBLIC and self.recipient_id:
+            raise ValidationError({"recipient": "اطلاعیه عمومی نباید گیرنده اختصاصی داشته باشد."})
+        if self.starts_at and self.ends_at and self.starts_at >= self.ends_at:
+            raise ValidationError({"ends_at": "زمان پایان باید بعد از زمان شروع باشد."})
+
+    def __str__(self):
+        return self.title
+
+    class Meta:
+        verbose_name = "Shop Announcement"
+        verbose_name_plural = "Shop Announcements"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["audience", "is_active", "created_at"]),
+            models.Index(fields=["recipient", "is_active", "created_at"]),
+        ]
+
+
+class ShopSupportTicket(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "منتظر پاسخ"
+        IN_PROGRESS = "in_progress", "در حال بررسی"
+        ANSWERED = "answered", "پاسخ داده شده"
+        CLOSED = "closed", "بسته شده"
+
+    reference_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="shop_support_tickets",
+    )
+    user_name = models.CharField(max_length=150, blank=True)
+    user_email = models.EmailField(blank=True)
+    session_key = models.CharField(max_length=100, blank=True)
+    user_message = models.TextField()
+    conversation_context = models.JSONField(default=list, blank=True)
+    status = models.CharField(
+        max_length=20,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    assigned_to = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="assigned_shop_support_tickets",
+    )
+    admin_reply = models.TextField(blank=True)
+    internal_note = models.TextField(blank=True)
+    replied_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="replied_shop_support_tickets",
+    )
+    replied_at = models.DateTimeField(null=True, blank=True)
+    customer_viewed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Support {self.reference_id} - {self.user_name or self.user_email}"
+
+    class Meta:
+        verbose_name = "Shop Support Ticket"
+        verbose_name_plural = "Shop Support Tickets"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+            models.Index(fields=["user", "status", "created_at"]),
+        ]
