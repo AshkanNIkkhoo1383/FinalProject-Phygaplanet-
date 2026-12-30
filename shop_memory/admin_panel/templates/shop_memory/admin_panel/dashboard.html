@@ -7,6 +7,7 @@
   <article class="stat-card lime"><div class="stat-top"><span>حافظه محصولات</span><span class="stat-icon">▣</span></div><strong>{{ product_memory_count }}</strong><small>رکورد متصل به محصولات Shop</small></article>
   <article class="stat-card purple"><div class="stat-top"><span>اسناد دانش</span><span class="stat-icon">✦</span></div><strong>{{ knowledge_count }}</strong><small>{{ pending_chunks }} قطعه در انتظار Embedding</small></article>
   <article class="stat-card pink"><div class="stat-top"><span>ارجاع‌های منتظر</span><span class="stat-icon">◉</span></div><strong>{{ pending_handoffs }}</strong><small>درخواست نیازمند رسیدگی انسانی</small></article>
+  <article class="stat-card purple"><div class="stat-top"><span>پیام‌های مشتریان</span><span class="stat-icon">✉</span></div><strong>{{ pending_support_tickets }}</strong><small>منتظر پاسخ ادمین · {{ active_announcements }} اطلاعیه فعال</small></article>
   <article class="stat-card teal"><div class="stat-top"><span>کالاهای درخواستی</span><span class="stat-icon">♡</span></div><strong>{{ requested_count }}</strong><small>تقاضاهای ثبت‌شده کاربران</small></article>
 </div>
 <div class="content-grid two-col">
@@ -24,6 +25,9 @@
   </section>
 </div>
 <div class="content-grid two-col lower-grid">
+  <section class="panel"><div class="panel-heading"><div><span class="section-kicker">CUSTOMER MESSAGES</span><h3>آخرین پیام‌های کاربران</h3></div><a href="{% url 'shop_memory_admin:communications' %}" class="text-link">صندوق پیام‌ها</a></div>
+    {% for item in recent_support_tickets %}<div class="compact-row"><div class="compact-icon pink-icon">✉</div><div class="compact-main"><strong>{{ item.user_name|default:item.user.username|default:"کاربر" }} · {{ item.user_message|truncatechars:45 }}</strong><small>{{ item.created_at|date:'Y/m/d H:i' }}</small></div><span class="status-chip status-{{ item.status }}">{{ item.get_status_display }}</span></div>{% empty %}<div class="empty-state">پیام کاربری ثبت نشده است.</div>{% endfor %}
+  </section>
   <section class="panel"><div class="panel-heading"><div><span class="section-kicker">SUPPORT QUEUE</span><h3>آخرین درخواست‌های ارجاع‌شده</h3></div><a href="{% url 'shop_memory_admin:handoffs' %}" class="text-link">صف پشتیبانی</a></div>
     {% for item in recent_handoffs %}<div class="compact-row"><div class="compact-icon pink-icon">◉</div><div class="compact-main"><strong>{{ item.user_message|truncatechars:62 }}</strong><small>{{ item.created_at|date:'Y/m/d H:i' }} · {{ item.get_reason_display }}</small></div><span class="status-chip status-{{ item.status }}">{{ item.get_status_display }}</span></div>{% empty %}<div class="empty-state">درخواستی برای نمایش وجود ندارد.</div>{% endfor %}
   </section>
