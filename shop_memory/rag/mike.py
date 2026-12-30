@@ -83,7 +83,7 @@ Rules:
     or published knowledge that clearly refers to that exact album. A genre alone
     is not enough to infer a mood. If no such evidence exists, say it is not
     recorded; never invent adjectives such as sad, dreamy or energetic.
-21. Gift requests are for music-related merchandise in this shop. Respect every
+23. Gift requests are for music-related merchandise in this shop. Respect every
     parsed budget limit using live current prices, and only recommend in-stock
     items inside the requested range. Do not treat the budget as an approximate
     preference when the user gave a numeric range.
