@@ -9,6 +9,8 @@ from shop_memory.models import (
     LLMConfiguration,
     ProductMemory,
     RequestedProduct,
+    ShopAnnouncement,
+    ShopSupportTicket,
 )
 
 
@@ -178,3 +180,99 @@ class RequestedProductAdminForm(forms.ModelForm):
                 "محصول مرتبط باید منتشرشده باشد تا درخواست به وضعیت اضافه‌شده تغییر کند.",
             )
         return cleaned
+
+
+class ShopAnnouncementForm(forms.ModelForm):
+    keywords_text = forms.CharField(
+        label="کلیدواژه‌های مرتبط",
+        required=False,
+        widget=forms.TextInput(attrs={
+            "placeholder": "مثلاً: ارسال، تخفیف، آلبوم، موجودی",
+        }),
+        help_text="با کاما جدا کن تا مایک هنگام پرسش درباره این موضوع اطلاعیه را راحت‌تر پیدا کند.",
+    )
+
+    class Meta:
+        model = ShopAnnouncement
+        fields = [
+            "title", "body", "audience", "recipient",
+            "is_active", "starts_at", "ends_at",
+        ]
+        labels = {
+            "title": "عنوان پیام",
+            "body": "متن پیام",
+            "audience": "مخاطب",
+            "recipient": "کاربر دریافت‌کننده",
+            "is_active": "پیام فعال باشد",
+            "starts_at": "شروع نمایش (اختیاری)",
+            "ends_at": "پایان نمایش (اختیاری)",
+        }
+        widgets = {
+            "title": forms.TextInput(attrs={"placeholder": "مثلاً اطلاعیه ارسال سفارش‌ها"}),
+            "body": forms.Textarea(attrs={"rows": 5, "placeholder": "متن اطلاعیه یا پیام اختصاصی..."}),
+            "starts_at": forms.DateTimeInput(attrs={"type": "datetime-local"}),
+            "ends_at": forms.DateTimeInput(attrs={"type": "datetime-local"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        User = get_user_model()
+        self.fields["recipient"].queryset = User.objects.filter(
+            is_active=True, is_staff=False
+        ).order_by("username")
+        self.fields["recipient"].required = False
+        if self.instance and self.instance.pk:
+            self.fields["keywords_text"].initial = ", ".join(
+                self.instance.keywords or []
+            )
+
+    def clean(self):
+        cleaned = super().clean()
+        audience = cleaned.get("audience")
+        recipient = cleaned.get("recipient")
+        if audience == ShopAnnouncement.Audience.USER and recipient is None:
+            self.add_error("recipient", "برای پیام اختصاصی باید یک کاربر انتخاب کنی.")
+        if audience == ShopAnnouncement.Audience.PUBLIC:
+            cleaned["recipient"] = None
+        return cleaned
+
+    def save(self, commit=True):
+        obj = super().save(commit=False)
+        obj.keywords = [
+            item.strip()[:80]
+            for item in self.cleaned_data.get("keywords_text", "").split(",")
+            if item.strip()
+        ][:30]
+        if commit:
+            obj.save()
+        return obj
+
+
+class ShopSupportTicketReplyForm(forms.ModelForm):
+    class Meta:
+        model = ShopSupportTicket
+        fields = ["admin_reply", "internal_note", "status", "assigned_to"]
+        labels = {
+            "admin_reply": "پاسخ قابل‌نمایش برای کاربر",
+            "internal_note": "یادداشت داخلی ادمین",
+            "status": "وضعیت درخواست",
+            "assigned_to": "مسئول پیگیری",
+        }
+        widgets = {
+            "admin_reply": forms.Textarea(attrs={
+                "rows": 6,
+                "placeholder": "پاسخی بنویس که کاربر بتواند در گفت‌وگو با مایک دریافت کند...",
+            }),
+            "internal_note": forms.Textarea(attrs={
+                "rows": 3,
+                "placeholder": "یادداشت داخلی؛ این متن به کاربر نمایش داده نمی‌شود.",
+            }),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        User = get_user_model()
+        self.fields["assigned_to"].queryset = User.objects.filter(
+            is_staff=True, is_active=True
+        ).order_by("username")
+        self.fields["assigned_to"].required = False
