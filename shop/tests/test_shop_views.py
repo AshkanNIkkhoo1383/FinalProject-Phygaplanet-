@@ -146,6 +146,42 @@ class ShopPageTests(TestCase):
         self.product.refresh_from_db()
         self.assertEqual(self.product.cart_add_count, 1)
 
+    def test_catalog_search_combines_words_across_product_and_artist(self):
+        response = self.client.get(
+            reverse("shop:product_list"),
+            {"q": "Test Example"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["search_query"], "Test Example")
+        self.assertEqual(
+            [item["name"] for item in response.context["products"]],
+            [self.product.name],
+        )
+        self.assertContains(response, "نتیجه جستجوی شما")
+        self.assertContains(response, "Test Example")
+
+    def test_apparel_category_includes_tshirts_and_hoodies(self):
+        hoodie = Product.objects.create(
+            name="Test Hoodie",
+            product_type="hoodie",
+            category=self.category,
+            status="published",
+            price=Decimal("950000"),
+            stock_quantity=2,
+        )
+
+        response = self.client.get(
+            reverse("shop:product_list"),
+            {"type": "apparel"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        names = [item["name"] for item in response.context["products"]]
+        self.assertIn(hoodie.name, names)
+        self.assertNotIn(self.product.name, names)
+        self.assertEqual(response.context["selected_category"], "apparel")
+
     def test_draft_products_are_not_public(self):
         draft = Product.objects.create(
             name="Draft Album",

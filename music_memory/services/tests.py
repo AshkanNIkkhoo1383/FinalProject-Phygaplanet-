@@ -1,7 +1,11 @@
 from dataclasses import dataclass
+from types import SimpleNamespace
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
+
+from shared.conversation_intents import classify_smalltalk, smalltalk_reply
 
 from music.models import Artist, Genre, Song
 from music.models_extra import MusicInteraction
@@ -14,6 +18,7 @@ from .embeddings import EmbeddingService
 from .exceptions import EmbeddingServiceError
 from .recommendation import MusicRecommendationService
 from .memory_manager import MusicMemoryManager
+from .song_cards import serialize_song_cards
 
 from .document_builder import normalize_text, text_hash
 from .indexing import MusicIndexingService
@@ -68,6 +73,11 @@ class MusicServiceUtilityTests(SimpleTestCase):
 
     def test_mood_parser_detects_mood_and_activity(self):
         parsed = MoodContextParser.parse("برای ورزش یه موسیقی پرانرژی می‌خوام")
+        self.assertEqual(parsed["mood"], "energetic")
+        self.assertEqual(parsed["activity"], "workout")
+
+    def test_common_happy_mood_and_walking_activity(self):
+        parsed = MoodContextParser.parse("یه موسیقی شاد برای پیاده‌روی می‌خوام")
         self.assertEqual(parsed["mood"], "energetic")
         self.assertEqual(parsed["activity"], "workout")
 
@@ -349,6 +359,84 @@ class MusicGuestPersonalizationTests(MusicMemoryDatabaseTestMixin, TestCase):
         self.assertEqual(results[0]["match_score"], 100)
 
 
+
+
+class MusicDraftStaffPreviewTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.staff_user = get_user_model().objects.create_user(
+            username="music-memory-staff-preview",
+            email="music-memory-staff-preview@example.test",
+            password="safe-test-password-987",
+            is_staff=True,
+        )
+        self.draft_song = self.create_song("Staff Preview Draft Song")
+        self.draft_song.status = Song.Status.DRAFT
+        self.draft_song.save(update_fields=["status", "updated_at"])
+        self.memory = MusicSongMemory.objects.create(
+            song=self.draft_song,
+            searchable_text="Staff Preview Draft Song ambient piano",
+            keywords=["ambient", "piano"],
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=EmbeddingService.model_name(),
+            index_status=MusicSongMemory.IndexStatus.READY,
+        )
+
+    def test_public_retrieval_excludes_drafts_but_staff_preview_can_retrieve_them(self):
+        public_hits = MusicRetriever.search_songs(
+            [0.1, 0.2, 0.3],
+            query_text="Staff Preview Draft Song",
+        )
+        staff_hits = MusicRetriever.search_draft_songs_for_admin(
+            [0.1, 0.2, 0.3],
+            query_text="Staff Preview Draft Song",
+        )
+
+        self.assertEqual(public_hits, [])
+        self.assertEqual(
+            [memory.song_id for _score, memory in staff_hits],
+            [self.draft_song.pk],
+        )
+
+    def test_song_cards_include_drafts_only_when_explicitly_enabled(self):
+        self.assertEqual(
+            serialize_song_cards([self.draft_song.pk]),
+            [],
+        )
+        cards = serialize_song_cards(
+            [self.draft_song.pk],
+            include_drafts=True,
+        )
+        self.assertEqual(len(cards), 1)
+        self.assertEqual(cards[0]["status"], Song.Status.DRAFT)
+
+    def test_dj_austin_uses_draft_memory_for_staff_preview_only(self):
+        with (
+            patch("music_memory.services.dj_austin.MusicScopeGuard.classify",
+                  return_value={"decision": "in_scope", "reason": "test"}),
+            patch("music_memory.services.dj_austin.EmbeddingService.encode_query",
+                  return_value=[0.1, 0.2, 0.3]),
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat",
+                  return_value="این آهنگ در کاتالوگ پیش‌نمایش کارکنان پیدا شد."),
+        ):
+            staff_result = DJAustinRAG.answer(
+                query="این آهنگ را در کاتالوگ پیدا کن",
+                user=self.staff_user,
+                history=[],
+                session_key="staff-preview-session",
+            )
+            guest_result = DJAustinRAG.answer(
+                query="این آهنگ را در کاتالوگ پیدا کن",
+                user=None,
+                history=[],
+                session_key="guest-preview-session",
+            )
+
+        self.assertIn(self.draft_song.pk, staff_result["song_ids"])
+        self.assertEqual(guest_result["song_ids"], [])
+        self.assertEqual(guest_result["status"], "no_results")
+
+
 class DJAustinFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):
     def test_lexical_retrieval_continues_when_query_embedding_fails(self):
         song = self.create_song("Pink Floyd - The Wall")
@@ -441,3 +529,102 @@ class DJAustinHandoffIntegrationTests(TestCase):
         self.assertEqual(handoff.status, MusicHumanHandoffRequest.Status.PENDING)
         self.assertEqual(handoff.session_key, "copyright-handoff-session")
         llm_chat.assert_not_called()
+
+
+class DJAustinSmalltalkRegressionTests(SimpleTestCase):
+    def test_greeting_and_wellbeing_are_answered_before_scope_guard(self):
+        with (
+            patch("music_memory.services.dj_austin.MusicScopeGuard.classify") as classify,
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat") as llm_chat,
+            patch("music_memory.services.dj_austin.EmbeddingService.encode_query") as embed,
+        ):
+            result = DJAustinRAG.answer(
+                query="سلام آستین، خوبی؟",
+                user=None,
+                history=[],
+                session_key="greeting-session",
+            )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertIn("سلام", result["answer"])
+        classify.assert_not_called()
+        llm_chat.assert_not_called()
+        embed.assert_not_called()
+
+    def test_greeting_prefix_does_not_hide_a_music_request(self):
+        self.assertIsNone(classify_smalltalk("سلام، یه آهنگ آروم معرفی کن"))
+        self.assertEqual(
+            MusicScopeGuard.classify("سلام، یه آهنگ آروم معرفی کن")["decision"],
+            "in_scope",
+        )
+
+    def test_everyday_music_request_phrase_is_in_scope(self):
+        self.assertEqual(
+            MusicScopeGuard.classify("چی گوش کنم؟")["decision"],
+            "in_scope",
+        )
+
+    def test_persian_replies_are_selected_for_persian_greeting(self):
+        intent = classify_smalltalk("سلام آستین، خوبی؟")
+        self.assertEqual(intent, "wellbeing")
+        self.assertIn("سلام", smalltalk_reply(intent, "dj_austin", "سلام آستین، خوبی؟"))
+
+    def test_english_greeting_receives_english_reply(self):
+        intent = classify_smalltalk("Hi Austin, how are you?")
+        self.assertEqual(intent, "wellbeing")
+        reply = smalltalk_reply(intent, "dj_austin", "Hi Austin, how are you?")
+        self.assertIn("I'm great", reply)
+        self.assertNotIn("سلام", reply)
+
+    def test_smalltalk_does_not_consume_a_merch_or_music_request(self):
+        self.assertIsNone(classify_smalltalk("سلام، یه آهنگ آروم معرفی کن"))
+        self.assertIsNone(classify_smalltalk("سلام، یه ماگ آبی می‌خوام"))
+
+
+
+
+class DJAustinResponseLanguageTests(SimpleTestCase):
+    def _system_prompt_for(self, query):
+        document = SimpleNamespace(
+            title="راهنمای موسیقی",
+            knowledge_type="guide",
+            source="test",
+        )
+        chunk = SimpleNamespace(document=document, content="راهنمای آزمایشی برای پیشنهاد موسیقی.")
+        with (
+            patch("music_memory.services.dj_austin.MusicScopeGuard.classify",
+                  return_value={"decision": "in_scope", "reason": "test"}),
+            patch("music_memory.services.dj_austin.EmbeddingService.encode_query",
+                  return_value=[0.1, 0.2]),
+            patch("music_memory.services.dj_austin.MusicRetriever.search_songs",
+                  return_value=[]),
+            patch("music_memory.services.dj_austin.MusicRetriever.search_knowledge",
+                  return_value=[(0.9, chunk)]),
+            patch.object(DJAustinRAG, "_profile_has_signal", return_value=False),
+            patch("music_memory.services.dj_austin.MusicRecommendationService.has_personalization_signal",
+                  return_value=False),
+            patch("music_memory.services.dj_austin.MusicRecommendationService.recommend",
+                  return_value=[]),
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat",
+                  return_value="پاسخ آزمایشی") as llm_chat,
+        ):
+            result = DJAustinRAG.answer(
+                query=query,
+                user=None,
+                history=[],
+                session_key="language-test-session",
+            )
+
+        self.assertEqual(result["status"], "ok")
+        messages = llm_chat.call_args.args[0]
+        return messages[0]["content"]
+
+    def test_persian_message_forces_persian_natural_language_response(self):
+        system_prompt = self._system_prompt_for("یک آهنگ جاز آرام معرفی کن")
+        self.assertIn("الزام قطعی زبان پاسخ", system_prompt)
+        self.assertIn("فقط به فارسی روان", system_prompt)
+        self.assertIn("مجوز پاسخ انگلیسی نیست", system_prompt)
+
+    def test_english_message_keeps_english_response_language(self):
+        system_prompt = self._system_prompt_for("Recommend a calm jazz song")
+        self.assertIn("Mandatory response language: English", system_prompt)

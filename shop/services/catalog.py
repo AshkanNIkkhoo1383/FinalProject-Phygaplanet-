@@ -7,25 +7,42 @@ from django.urls import reverse
 from ..models import Product
 
 
+# Public-facing catalogue groups. Each real product type belongs to one clear
+# category so filters, navigation and product cards always agree.
 UI_TYPE_MAP = {
     "album": ("album", "vinyl"),
     "poster": ("poster",),
     "mug": ("mug",),
+    "apparel": ("tshirt", "hoodie"),
+    "accessories": ("keychain", "sticker", "tote_bag"),
+    "collectible": ("collectible",),
+    "other": ("other",),
+    # Backward compatibility for links created by the previous catalogue UI.
     "memorabilia": ("tshirt", "hoodie", "keychain", "sticker", "tote_bag", "collectible", "other"),
 }
 
+UI_CATEGORIES = (
+    {"slug": "album", "name": "آلبوم و وینیل", "description": "نسخه‌های فیزیکی و صفحه‌های موسیقی", "icon": "▣"},
+    {"slug": "poster", "name": "پوستر و چاپ", "description": "هنر موسیقی برای دیوارها", "icon": "▤"},
+    {"slug": "mug", "name": "ماگ و لیوان", "description": "موسیقی در استفاده روزمره", "icon": "☕"},
+    {"slug": "apparel", "name": "پوشاک", "description": "تی‌شرت و هودی", "icon": "✦"},
+    {"slug": "accessories", "name": "اکسسوری", "description": "استیکر، جاکلیدی و کیف", "icon": "⌁"},
+    {"slug": "collectible", "name": "کالای کلکسیونی", "description": "آیتم‌های خاص برای کلکسیون", "icon": "♛"},
+    {"slug": "other", "name": "سایر یادگاری‌ها", "description": "دیگر کالاهای مرتبط با موسیقی", "icon": "♫"},
+)
+
+TYPE_CATEGORY_MAP = {
+    "album": "album", "vinyl": "album", "poster": "poster", "mug": "mug",
+    "tshirt": "apparel", "hoodie": "apparel",
+    "keychain": "accessories", "sticker": "accessories", "tote_bag": "accessories",
+    "collectible": "collectible", "other": "other",
+}
+
 TYPE_LABELS = {
-    "album": "آلبوم فیزیکی",
-    "vinyl": "صفحه وینیل",
-    "poster": "پوستر و چاپ",
-    "mug": "ماگ و اکسسوری",
-    "tshirt": "پوشاک",
-    "hoodie": "پوشاک",
-    "keychain": "یادگاری‌ها",
-    "sticker": "یادگاری‌ها",
-    "tote_bag": "یادگاری‌ها",
-    "collectible": "کلکسیونی",
-    "other": "یادگاری موسیقی",
+    "album": "آلبوم فیزیکی", "vinyl": "صفحه وینیل", "poster": "پوستر و چاپ",
+    "mug": "ماگ و لیوان", "tshirt": "تی‌شرت", "hoodie": "هودی",
+    "keychain": "جاکلیدی", "sticker": "استیکر", "tote_bag": "ساک پارچه‌ای",
+    "collectible": "کالای کلکسیونی", "other": "یادگاری موسیقی",
 }
 
 TYPE_VISUALS = {
@@ -85,8 +102,11 @@ def product_to_ui(product, *, featured=False, source="direct"):
         "image_url": image_url,
         "emoji": emoji,
         "visual_key": visual_key,
-        "category_slug": visual_key if visual_key in UI_TYPE_MAP else "memorabilia",
-        "category_name": product.category.name if product.category_id else TYPE_LABELS.get(product.product_type, "یادگاری موسیقی"),
+        "category_slug": TYPE_CATEGORY_MAP.get(product.product_type, "other"),
+        "category_name": TYPE_LABELS.get(
+            product.product_type,
+            product.category.name if product.category_id else "یادگاری موسیقی",
+        ),
         "price": display_price,
         "old_price": old_price,
         "stock": product.stock_quantity,

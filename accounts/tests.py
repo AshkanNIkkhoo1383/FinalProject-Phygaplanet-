@@ -40,6 +40,15 @@ class AccountFlowTests(TestCase):
         self.assertIn("email", response.context["form"].errors)
         self.assertEqual(User.objects.count(), 1)
 
+    def test_login_and_registration_use_the_neon_site_shell(self):
+        for route_name in ("accounts:login", "accounts:register"):
+            with self.subTest(route=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertEqual(response.status_code, 200)
+                self.assertTemplateUsed(response, "shop_ui/base.html")
+                self.assertContains(response, "accounts/css/auth-neon.css?v=20261230-night-1")
+                self.assertContains(response, 'class="shop-site"')
+
     def test_login_supports_next_parameter(self):
         User.objects.create_user(
             username="listener", email="listener@example.com",
@@ -72,6 +81,27 @@ class AccountFlowTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.email, "new.address@example.com")
         self.assertEqual(user.profile.display_name, "Test Listener")
+
+    def test_profile_renders_personalized_dashboard_sections(self):
+        user = User.objects.create_user(
+            username="profile-user",
+            email="profile-user@example.com",
+            password="PhygaPlanet-Test-2026!",
+        )
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("accounts:profile"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "accounts/profile.html")
+        self.assertTemplateUsed(response, "shop_ui/base.html")
+        self.assertContains(response, 'class="shop-site"')
+        self.assertContains(response, "accounts/css/profile.css?v=20261230-neon-1")
+        self.assertContains(response, "ردپای سلیقه‌ات")
+        self.assertContains(response, "آخرین سفارش")
+        self.assertContains(response, "اطلاعات حساب و نام نمایشی")
+        self.assertIn("recommendation_cards", response.context)
+        self.assertEqual(response.context["orders_count"], 0)
 
     def test_logout_is_post_only(self):
         user = User.objects.create_user(

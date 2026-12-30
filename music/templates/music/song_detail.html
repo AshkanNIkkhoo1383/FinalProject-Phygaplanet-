@@ -1,6 +1,13 @@
 {% extends 'music/base.html' %}
 {% block title %}{{ song.title }} | PhygaPlanet{% endblock %}
 {% block content %}
+{% if user.is_authenticated and user.is_staff and song.status == "draft" %}
+<div class="music-preview-banner music-detail-preview" role="status">
+    <span class="preview-banner-icon" aria-hidden="true">✦</span>
+    <div><strong>این آهنگ در حالت پیش‌نمایش است</strong><small>اطلاعات و فراداده قابل بررسی‌اند؛ تا تکمیل فایل صوتی و مجوز انتشار، پخش و دانلود فعال نیست.</small></div>
+    <span class="preview-banner-count">DRAFT</span>
+</div>
+{% endif %}
 <div class="breadcrumbs"><a href="{% url 'music:home' %}">موسیقی</a><span>/</span><a href="{% url 'music:song_list' %}">آهنگ‌ها</a><span>/</span><span>{{ song.title }}</span></div>
 <section class="song-detail" data-genre-theme="{{ genre_theme }}">
     <div class="detail-top">
@@ -27,7 +34,7 @@
                     data-play-url="{% url 'music:track_play' song.slug %}"
                     data-progress-url="{% url 'music:track_progress' song.slug %}">▶ پخش آهنگ</button>{% else %}<span class="download-unavailable">پخش برای این آهنگ در دسترس نیست</span>{% endif %}
                 {% if can_download %}<a class="button button-outline" href="{% url 'music:song_download' song.slug %}">↓ دانلود مجاز</a>{% else %}<span class="download-unavailable" title="مجوز دانلود برای این آهنگ فعال نیست">دانلود غیرفعال</span>{% endif %}
-                {% if user.is_authenticated %}
+                {% if user.is_authenticated and song.status == "published" %}
                     <form method="post" action="{% url 'music:toggle_favorite' song.slug %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}"><button class="button button-icon button-outline" type="submit">{% if is_favorite %}♥ ذخیره‌شده{% else %}♡ علاقه‌مندی{% endif %}</button></form>
                 {% endif %}
             </div>

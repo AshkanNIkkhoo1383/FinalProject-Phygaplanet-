@@ -5,12 +5,12 @@
 {% block content %}
 <section class="container success-page">
   <div class="success-confetti" aria-hidden="true">✦　♫　✧</div><div class="success-icon" aria-hidden="true">✓</div>
-  <span class="section-kicker">TEST PAYMENT COMPLETED</span>
-  <h1>سفارش تو <em>ثبت شد!</em></h1>
-  <p>پرداخت آزمایشی با موفقیت شبیه‌سازی شد. هیچ تراکنش بانکی یا برداشت واقعی انجام نشده است.</p>
+  <span class="section-kicker">ORDER CREATED · PAYMENT PENDING</span>
+  <h1>سفارشت <em>ثبت شد!</em></h1>
+  <p>سفارش ساخته شده، اما هنوز پرداخت نشده است. برای تکمیل آزمایش، وارد صفحه پیگیری شو و دکمه پرداخت آزمایشی را بزن.</p>
   <div class="order-number">شماره سفارش <strong>{{ order_number }}</strong></div>
-  <div class="test-payment-banner success-test-banner"><strong>پرداخت تستی موفق</strong><span>برای آزمایش مراحل بعدی، وضعیت سفارش در پنل مدیریت قابل تغییر است.</span></div>
-  <div class="success-actions"><a class="button button-primary" href="{% url 'shop:home' %}">بازگشت به فروشگاه <span>←</span></a><a class="button button-outline" href="{{ tracking_url }}">پیگیری سفارش</a></div>
+  <div class="test-payment-banner success-test-banner"><strong>پرداخت هنوز انجام نشده است</strong><span>پرداخت آزمایشی هیچ پولی جابه‌جا نمی‌کند و فقط پس از کلیک روی دکمه در صفحه پیگیری ثبت خواهد شد.</span></div>
+  <div class="success-actions"><a class="button button-primary" href="{{ tracking_url }}">ادامه به پرداخت آزمایشی <span>←</span></a><a class="button button-outline" href="{% url 'shop:home' %}">بازگشت به فروشگاه</a></div>
 </section>
-<script>try { localStorage.removeItem("phygaplanet_shop_cart_v1"); } catch (e) { /* storage may be disabled */ }</script>
+{% comment %}Keep the cart until the pending test payment has been completed.{% endcomment %}
 {% endblock %}

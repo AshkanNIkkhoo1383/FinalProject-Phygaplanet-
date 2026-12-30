@@ -4,15 +4,15 @@ import unicodedata
 
 MOOD_MAP = {
     "energetic": {
-        "terms": ["پرانرژی", "سرحال", "شاداب", "upbeat", "energetic", "happy", "excited"],
+        "terms": ["پرانرژی", "پر انرژی", "سرحال", "شاداب", "شاد", "خوشحال", "حال خوب", "سرزنده", "هیجان زده", "upbeat", "energetic", "happy", "excited"],
         "energy": 0.86, "valence": 0.82,
     },
     "calm": {
-        "terms": ["آروم", "آرام", "ریلکس", "آسوده", "peaceful", "calm", "relaxed", "relaxing"],
+        "terms": ["آروم", "آرام", "ملایم", "ریلکس", "آسوده", "راحت", "بدون استرس", "peaceful", "calm", "relaxed", "relaxing"],
         "energy": 0.25, "valence": 0.62,
     },
     "melancholic": {
-        "terms": ["دلم گرفته", "بی حوصله", "بی حال", "غمگین", "دلگیر", "حزن", "تنها", "melancholic", "sad", "blue"],
+        "terms": ["دلم گرفته", "بی حوصله", "بی حال", "غمگین", "ناراحت", "دلگیر", "دلشکسته", "حزن", "تنها", "melancholic", "sad", "blue"],
         "energy": 0.28, "valence": 0.22,
     },
     "focused": {
@@ -30,13 +30,13 @@ MOOD_MAP = {
 }
 
 ACTIVITY_MAP = {
-    "workout": ["باشگاه", "ورزش", "تمرین", "دویدن", "workout", "gym", "running"],
+    "workout": ["باشگاه", "ورزش", "تمرین", "دویدن", "پیاده روی", "قدم زدن", "دوچرخه سواری", "workout", "gym", "running", "walking", "cycling"],
     "commute": ["رفت و آمد", "مسیر رفت", "مترو", "اتوبوس", "commute", "commuting"],
     "driving": ["رانندگی", "ماشین", "جاده", "drive", "driving", "road trip"],
     "sleep": ["قبل خواب", "خوابیدن", "خواب", "sleep", "bedtime"],
     "party": ["مهمونی", "مهمانی", "رقص", "جشن", "party", "dance"],
-    "study": ["امتحان", "مطالعه", "درس", "study", "reading"],
-    "relax": ["استراحت", "ریلکس", "مدیتیشن", "relax", "meditation"],
+    "study": ["امتحان", "مطالعه", "مطالعه کردن", "درس", "درس خوندن", "درس خواندن", "study", "reading"],
+    "relax": ["استراحت", "ریلکس", "مدیتیشن", "آرامش", "relax", "meditation"],
 }
 
 NEGATIONS = ("نه", "بدون", "نمیخوام", "نمی خوام", "نباشه", "نمی پسندم", "not", "no", "don't", "do not")

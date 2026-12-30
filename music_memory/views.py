@@ -2,7 +2,7 @@ import json
 
 from django.conf import settings
 from django.http import JsonResponse, Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_GET, require_POST
 from django.views.decorators.csrf import csrf_protect
 
@@ -111,7 +111,11 @@ def chat_message(request):
         item["song_id"]: item for item in result.get("recommendations", [])
     }
     songs = serialize_song_cards(
-        result.get("song_ids", []), recommendation_map=recommendation_map
+        result.get("song_ids", []),
+        recommendation_map=recommendation_map,
+        include_drafts=bool(
+            request.user.is_authenticated and request.user.is_staff
+        ),
     )
     return JsonResponse({
         "status": result.get("status", "ok"),
@@ -146,3 +150,29 @@ def conversation_messages(request, public_id):
             for item in messages
         ],
     })
+
+
+
+@require_POST
+@csrf_protect
+def delete_conversation(request, public_id):
+    """Delete the current user's/session's conversation and its messages."""
+    session_key = _get_session_key(request)
+    try:
+        ConversationService.delete_owned(
+            user=request.user,
+            session_key=session_key,
+            public_id=public_id,
+        )
+    except ConversationAccessError:
+        return JsonResponse(
+            {"error": "گفت‌وگو پیدا نشد یا اجازه حذف آن را نداری."},
+            status=404,
+        )
+
+    # Start a visibly empty chat even when older active conversations exist.
+    ConversationService.create_new(
+        user=request.user,
+        session_key=session_key,
+    )
+    return redirect("music_memory:chat")

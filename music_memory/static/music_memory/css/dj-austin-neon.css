@@ -1,0 +1,526 @@
+/* DJ Austin — neon chat surface using the same PhygaPlanet shop palette */
+.memory-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(285px, .82fr);
+  gap: 20px;
+  align-items: start;
+  margin: 5px 0 34px;
+}
+.memory-workspace .chat-panel,
+.memory-workspace .memory-card {
+  color: #f7efff;
+  border: 1px solid rgba(192, 154, 255, .22);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(28, 20, 45, .98), rgba(12, 8, 24, .98));
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .28), 0 0 24px rgba(182, 92, 255, .07);
+}
+.memory-workspace .chat-panel {
+  min-height: 730px;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(16px, 2.5vw, 27px);
+}
+.memory-workspace .chat-heading {
+  align-items: center;
+  border-bottom: 1px solid rgba(192, 154, 255, .19);
+  padding-bottom: 17px;
+}
+.memory-workspace .chat-heading h1 {
+  margin: 8px 0 5px;
+  color: #fff;
+  font-size: clamp(22px, 2.4vw, 31px);
+}
+.memory-workspace .chat-heading p { color: #b7a9c8; font-size: 12px; }
+.memory-workspace .sound-symbol {
+  flex: 0 0 58px;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .22);
+  background: linear-gradient(135deg, var(--pink), #9849e8);
+  box-shadow: 0 0 23px rgba(255, 63, 159, .27);
+  animation: shop-float 4.5s ease-in-out infinite;
+}
+.memory-workspace .conversation {
+  min-height: 390px;
+  max-height: 500px;
+  padding: 22px 4px;
+  scroll-behavior: smooth;
+  scrollbar-color: rgba(53, 237, 255, .3) transparent;
+}
+.memory-workspace .message { max-width: 92%; }
+.memory-workspace .message-avatar {
+  color: var(--teal);
+  border: 1px solid rgba(53, 237, 255, .25);
+  background: rgba(53, 237, 255, .1);
+  box-shadow: 0 0 15px rgba(53, 237, 255, .08);
+}
+.memory-workspace .message-bubble {
+  border: 1px solid rgba(192, 154, 255, .2);
+  background: linear-gradient(145deg, #211832, #171126);
+  border-radius: 15px 4px 15px 15px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .18);
+}
+.memory-workspace .user-message .message-bubble {
+  border-color: rgba(255, 63, 159, .35);
+  background: linear-gradient(145deg, rgba(255, 63, 159, .16), rgba(87, 34, 91, .3));
+  border-radius: 4px 15px 15px 15px;
+}
+.memory-workspace .message-author { color: var(--teal); }
+.memory-workspace .user-message .message-author { color: #ff9fca; }
+.memory-workspace .message-bubble p { color: #f3eafd; font-size: 12px; line-height: 2; }
+.memory-workspace .suggestion-row { gap: 8px; margin: auto 0 12px; }
+.memory-workspace .suggestion-chip {
+  color: #f7efff;
+  border: 1px solid rgba(53, 237, 255, .26);
+  background: rgba(53, 237, 255, .07);
+  font-size: 10px;
+  transition: transform .2s ease, border-color .2s ease, background .2s ease, box-shadow .2s ease;
+}
+.memory-workspace .suggestion-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--teal);
+  background: rgba(53, 237, 255, .13);
+  box-shadow: 0 0 17px rgba(53, 237, 255, .1);
+}
+.memory-workspace .composer {
+  align-items: end;
+  border: 1px solid rgba(53, 237, 255, .34);
+  border-radius: 16px;
+  background: rgba(8, 6, 19, .9);
+  box-shadow: inset 0 0 18px rgba(53, 237, 255, .035), 0 0 18px rgba(53, 237, 255, .07);
+}
+.memory-workspace .composer:focus-within {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px rgba(53, 237, 255, .1), 0 0 22px rgba(53, 237, 255, .12);
+}
+.memory-workspace .composer textarea { color: #fff; font-size: 12px; }
+.memory-workspace .composer textarea::placeholder { color: #8e829f; }
+.memory-workspace .composer button {
+  color: #fff;
+  background: linear-gradient(135deg, var(--pink), #9649e8);
+  box-shadow: 0 0 19px rgba(255, 63, 159, .24);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.memory-workspace .composer button:hover { transform: translateY(-2px); box-shadow: 0 0 25px rgba(255, 63, 159, .4); }
+.memory-workspace .composer button:disabled { opacity: .58; }
+.memory-workspace .composer-note { color: #a99bbd; }
+.memory-workspace .typing-indicator {
+  align-self: flex-end;
+  padding: 8px 13px;
+  color: var(--teal);
+  border: 1px solid rgba(53, 237, 255, .2);
+  background: rgba(53, 237, 255, .07);
+}
+.memory-workspace .song-results {
+  border: 1px solid rgba(53, 237, 255, .25);
+  border-radius: 16px;
+  background: rgba(53, 237, 255, .045);
+  box-shadow: 0 0 22px rgba(53, 237, 255, .045);
+}
+.memory-workspace .song-results h3 { color: #fff; }
+.memory-workspace .song-card {
+  border: 1px solid rgba(192, 154, 255, .2);
+  background: #171126;
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+}
+.memory-workspace .song-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--teal);
+  box-shadow: 0 0 18px rgba(53, 237, 255, .12);
+}
+.memory-workspace .song-card > img,
+.memory-workspace .song-cover-placeholder { background: #211633; }
+.memory-workspace .song-cover-placeholder { color: var(--teal); text-shadow: 0 0 18px rgba(53, 237, 255, .35); }
+.memory-workspace .song-card-body strong { color: #fff; }
+.memory-workspace .song-card-body small { color: #b7a9c8; }
+.memory-workspace .match-score {
+  color: #ffb6d7;
+  border: 1px solid rgba(255, 63, 159, .27);
+  background: rgba(255, 63, 159, .12);
+}
+.memory-workspace .song-detail-link { color: var(--teal); }
+.memory-workspace .austin-sidebar { display: flex; flex-direction: column; gap: 15px; }
+.memory-workspace .character-card {
+  min-height: 405px;
+  isolation: isolate;
+  border: 1px solid rgba(53, 237, 255, .36);
+  border-radius: 20px;
+  background:
+    radial-gradient(circle at 80% 10%, rgba(53, 237, 255, .22), transparent 34%),
+    radial-gradient(circle at 18% 90%, rgba(255, 63, 159, .28), transparent 40%),
+    linear-gradient(145deg, #421750, #151026 74%);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, .32), 0 0 26px rgba(182, 92, 255, .13);
+}
+.memory-workspace .character-glow {
+  border-color: rgba(53, 237, 255, .36);
+  box-shadow: 0 0 0 28px rgba(53, 237, 255, .055), 0 0 0 58px rgba(255, 63, 159, .04), 0 0 48px rgba(53, 237, 255, .16);
+  animation: shop-glow-pulse 5s ease-in-out infinite;
+}
+.memory-workspace .austin-character {
+  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, .46)) drop-shadow(0 0 18px rgba(53, 237, 255, .12));
+  animation: shop-float 5.5s ease-in-out infinite;
+}
+.memory-workspace .character-caption { text-shadow: 0 3px 12px rgba(0, 0, 0, .7); }
+.memory-workspace .character-label { color: var(--teal); }
+.memory-workspace .character-caption h2 { color: #fff; text-shadow: 0 0 18px rgba(255, 63, 159, .36); }
+.memory-workspace .character-caption p { color: #f0dff8; }
+.memory-workspace .sticker-note {
+  background: var(--yellow);
+  color: #171126;
+  border-color: #090615;
+  box-shadow: 3px 4px 0 #090615, 0 0 18px rgba(255, 230, 109, .25);
+}
+.memory-workspace .memory-card {
+  padding: 18px;
+}
+.memory-workspace .section-title { border-color: rgba(192, 154, 255, .18); }
+.memory-workspace .section-title h3 { color: #fff; }
+.memory-workspace .memory-icon {
+  color: var(--teal);
+  border: 1px solid rgba(53, 237, 255, .28);
+  background: rgba(53, 237, 255, .09);
+  box-shadow: 0 0 16px rgba(53, 237, 255, .07);
+}
+.memory-workspace .memory-feature { border-color: rgba(192, 154, 255, .13); }
+.memory-workspace .memory-feature > b { color: var(--pink); }
+.memory-workspace .memory-feature strong { color: #fff; }
+.memory-workspace .memory-feature small { color: #b7a9c8; }
+.memory-workspace .privacy-note {
+  border: 1px solid rgba(196, 255, 77, .18);
+  background: rgba(196, 255, 77, .07);
+  color: #d7edaf;
+}
+.memory-workspace .privacy-note p { color: #c5d8a8; }
+@media (max-width: 950px) {
+  .memory-workspace { grid-template-columns: 1fr; }
+  .memory-workspace .austin-sidebar { display: grid; grid-template-columns: minmax(220px, .85fr) minmax(260px, 1fr); }
+  .memory-workspace .character-card { min-height: 360px; }
+  .memory-workspace .privacy-note { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+  .memory-workspace { gap: 13px; margin-top: 0; }
+  .memory-workspace .chat-panel { min-height: 660px; padding: 14px; }
+  .memory-workspace .chat-heading h1 { font-size: 21px; }
+  .memory-workspace .chat-heading p { font-size: 11px; line-height: 1.8; }
+  .memory-workspace .sound-symbol { flex-basis: 44px; width: 44px; height: 44px; font-size: 25px; }
+  .memory-workspace .conversation { min-height: 330px; max-height: 430px; gap: 12px; }
+  .memory-workspace .message { max-width: 100%; }
+  .memory-workspace .austin-sidebar { display: flex; }
+  .memory-workspace .character-card { min-height: 340px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .memory-workspace *, .memory-workspace *::before, .memory-workspace *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Draft result labels in the DJ Austin staff preview. */
+.memory-workspace .music-draft-pill {
+  align-self: flex-start;
+  color: #ffe99b;
+  border-color: rgba(255, 230, 109, .34);
+  background: rgba(255, 230, 109, .09);
+}
+
+
+/* DJ Austin chat polish: isolate chat rows from the global flash-message style. */
+.memory-workspace .chat-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+.memory-workspace .delete-conversation-button {
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border: 1px solid rgba(255, 91, 145, .38);
+  border-radius: 12px;
+  background: rgba(255, 63, 159, .075);
+  color: #ffb5d3;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.memory-workspace .delete-conversation-button > span:first-child {
+  font-size: 19px;
+  line-height: 1;
+}
+.memory-workspace .delete-conversation-button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: #ff78b4;
+  background: rgba(255, 63, 159, .15);
+  box-shadow: 0 0 18px rgba(255, 63, 159, .13);
+}
+.memory-workspace .delete-conversation-button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+.memory-workspace .delete-conversation-button:disabled {
+  opacity: .48;
+  cursor: wait;
+}
+.memory-workspace .conversation {
+  flex: 1 1 auto;
+  min-height: 340px;
+  max-height: 460px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 8px;
+  border: 1px solid rgba(192, 154, 255, .09);
+  border-radius: 16px;
+  background: rgba(5, 3, 14, .22);
+}
+.memory-workspace .conversation .message {
+  display: flex;
+  align-items: flex-start;
+  width: fit-content;
+  max-width: min(92%, 760px);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+.memory-workspace .conversation .message-bubble {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.memory-workspace .conversation .message-bubble p {
+  margin: 0;
+  color: #f3eafd;
+  font-size: 12px;
+  line-height: 1.95;
+  text-align: start;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+.memory-workspace .chat-status {
+  margin: 8px 4px 0;
+  color: #ffb5d3;
+  font-size: 11px;
+  line-height: 1.8;
+}
+.memory-workspace .chat-status[hidden] { display: none; }
+.memory-workspace .composer textarea {
+  min-height: 46px;
+  max-height: 140px;
+  resize: none;
+  overflow-y: hidden;
+}
+@media (max-width: 620px) {
+  .memory-workspace .chat-heading-actions { gap: 6px; }
+  .memory-workspace .delete-conversation-button {
+    width: 42px;
+    min-height: 42px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .memory-workspace .delete-conversation-button .delete-label { display: none; }
+  .memory-workspace .conversation {
+    min-height: 310px;
+    max-height: 430px;
+    padding: 14px 5px;
+  }
+  .memory-workspace .conversation .message { max-width: 98%; }
+}
+
+
+/* Final DJ Austin chat layout and palette overrides. */
+#dj-austin-app .chat-panel {
+  height: min(690px, calc(100vh - 225px));
+  min-height: 535px;
+  overflow: hidden;
+  gap: 0;
+}
+#dj-austin-app .chat-heading {
+  flex: 0 0 auto;
+}
+#dj-austin-app .chat-toolbar {
+  flex: 0 0 auto;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 2px;
+  padding: 0 2px;
+}
+#dj-austin-app .chat-toolbar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #a99bbd;
+  font-size: 10px;
+  font-weight: 700;
+}
+#dj-austin-app .chat-toolbar-label span {
+  color: var(--teal);
+  text-shadow: 0 0 12px rgba(53, 237, 255, .45);
+}
+#dj-austin-app .delete-conversation-form {
+  margin: 0;
+  padding: 0;
+}
+#dj-austin-app .delete-conversation-button {
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 63, 159, .34);
+  border-radius: 999px;
+  background: linear-gradient(110deg, rgba(255, 63, 159, .13), rgba(53, 237, 255, .055));
+  color: #ffc0dc;
+  font: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+#dj-austin-app .delete-conversation-button svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#dj-austin-app .delete-conversation-button:hover {
+  transform: translateY(-1px);
+  border-color: var(--pink);
+  background: linear-gradient(110deg, rgba(255, 63, 159, .22), rgba(53, 237, 255, .09));
+  box-shadow: 0 0 17px rgba(255, 63, 159, .16), 0 0 14px rgba(53, 237, 255, .07);
+}
+#dj-austin-app .delete-conversation-button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+#dj-austin-app .conversation {
+  flex: 1 1 0;
+  min-height: 245px;
+  max-height: none;
+  height: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 9px;
+  margin-top: 8px;
+  border: 1px solid rgba(53, 237, 255, .11);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(8, 5, 20, .36), rgba(14, 8, 28, .2));
+  scrollbar-width: thin;
+  scrollbar-color: rgba(53, 237, 255, .38) transparent;
+}
+#dj-austin-app .conversation > .message {
+  display: flex;
+  align-items: flex-start;
+  width: fit-content;
+  max-width: min(94%, 760px);
+  min-width: 0;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #f3eafd !important;
+  font-size: inherit !important;
+  box-shadow: none !important;
+}
+#dj-austin-app .conversation > .assistant-message {
+  align-self: flex-end;
+}
+#dj-austin-app .conversation > .user-message {
+  align-self: flex-start;
+  flex-direction: row-reverse;
+}
+#dj-austin-app .conversation .message-bubble {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  padding: 11px 15px;
+  overflow-wrap: anywhere;
+  border: 1px solid rgba(53, 237, 255, .21);
+  border-radius: 15px 4px 15px 15px;
+  background: linear-gradient(145deg, #211832, #171126) !important;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .2);
+}
+#dj-austin-app .conversation .user-message .message-bubble {
+  border-color: rgba(255, 63, 159, .34);
+  border-radius: 4px 15px 15px 15px;
+  background: linear-gradient(145deg, rgba(255, 63, 159, .17), rgba(87, 34, 91, .32)) !important;
+}
+#dj-austin-app .conversation .message-bubble p {
+  margin: 0;
+  color: #f3eafd !important;
+  font-size: 12px;
+  line-height: 2;
+  text-align: start;
+  direction: auto;
+  unicode-bidi: plaintext;
+  overflow-wrap: anywhere;
+}
+#dj-austin-app .suggestion-row {
+  flex: 0 0 auto;
+  margin: 12px 0 10px;
+}
+#dj-austin-app .composer,
+#dj-austin-app .composer-note {
+  flex: 0 0 auto;
+}
+#dj-austin-app .composer textarea {
+  min-height: 44px;
+  max-height: 132px;
+  resize: none;
+  overflow-y: hidden;
+  direction: auto;
+  unicode-bidi: plaintext;
+}
+@media (max-width: 950px) {
+  #dj-austin-app .chat-panel {
+    height: min(720px, calc(100vh - 220px));
+    min-height: 560px;
+  }
+}
+@media (max-width: 620px) {
+  #dj-austin-app .chat-panel {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  #dj-austin-app .chat-toolbar {
+    margin-top: 9px;
+  }
+  #dj-austin-app .conversation {
+    min-height: 340px;
+    max-height: 460px;
+    flex: 0 1 auto;
+  }
+  #dj-austin-app .delete-conversation-button {
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+}
+
+
+@media (max-width: 620px) {
+  #dj-austin-app .delete-conversation-button {
+    width: auto;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 10px;
+  }
+}

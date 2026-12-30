@@ -48,6 +48,19 @@ class MikeNoResultsViewTests(SimpleTestCase):
 
 
 class ShopScopeGuardRegressionTests(SimpleTestCase):
+    def test_mug_with_requested_color_and_want_phrase_is_obvious_shop_intent(self):
+        self.assertTrue(
+            ShopScopeGuard._is_obvious_shop_request("یه ماگ آبی می‌خوام")
+        )
+
+    def test_product_color_question_without_buy_word_is_still_shop_intent(self):
+        self.assertTrue(
+            ShopScopeGuard._is_obvious_shop_request("ماگ رنگ آبی")
+        )
+        self.assertTrue(
+            ShopScopeGuard._is_obvious_shop_request("ماگ آبی هست؟")
+        )
+
     def test_clear_merchandise_purchase_is_fast_pathed_to_shop(self):
         self.assertTrue(
             ShopScopeGuard._is_obvious_shop_request("قیمت ماگ گروه راک چنده؟")
@@ -208,3 +221,133 @@ class ShopMemoryBatchSyncTests(TestCase):
         self.assertEqual(result["synced"], 2)
         self.assertEqual(result["failed"], 1)
         self.assertEqual(result["errors"][0]["product_id"], 2)
+
+
+class MikeSmalltalkRegressionTests(SimpleTestCase):
+    def test_greeting_and_wellbeing_are_answered_without_scope_or_llm(self):
+        with (
+            patch("shop_memory.rag.mike.ShopScopeGuard.classify") as classify,
+            patch("shop_memory.rag.mike.LLMClient.chat") as llm_chat,
+        ):
+            result = MikeRAG.answer("سلام مایک، خوبی؟")
+
+        self.assertEqual(result["status"], "answered")
+        self.assertIn("سلام", result["answer"])
+        classify.assert_not_called()
+        llm_chat.assert_not_called()
+
+    def test_greeting_with_a_real_product_request_is_not_swallowed(self):
+        with (
+            patch(
+                "shop_memory.rag.mike.ShopScopeGuard.classify",
+                return_value={"decision": "in_scope", "reason": "test"},
+            ) as classify,
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[1.0, 0.0]),
+            patch("shop_memory.rag.mike.ShopRetriever.search_products", side_effect=[[], []]) as search,
+        ):
+            result = MikeRAG.answer("سلام، یه ماگ آبی می‌خوام")
+
+        classify.assert_called_once()
+        self.assertEqual(search.call_count, 2)
+        self.assertEqual(result["status"], "no_results")
+
+    def test_color_parser_recognizes_blue_mug_request(self):
+        self.assertEqual(MikeRAG._infer_product_type("یه ماگ رنگ آبی می‌خوام"), "mug")
+        self.assertEqual(
+            MikeRAG._infer_requested_color("یه ماگ رنگ آبی می‌خوام"),
+            {"key": "blue", "label": "آبی", "raw": "یه ماگ رنگ آبی می‌خوام"},
+        )
+
+    def test_negated_color_is_not_treated_as_the_requested_variant(self):
+        requested = MikeRAG._infer_requested_color(
+            "ماگ آبی نمی‌خوام، سفید می‌خوام"
+        )
+        self.assertEqual(requested["key"], "white")
+
+    def test_positive_color_after_a_negated_color_is_selected(self):
+        requested = MikeRAG._infer_requested_color(
+            "ماگ آبی نمی‌خوام، سفید می‌خوام"
+        )
+        self.assertEqual(requested["key"], "white")
+
+    def test_requested_color_is_not_selected_when_the_only_mention_is_negated(self):
+        self.assertIsNone(
+            MikeRAG._infer_requested_color("ماگ آبی نمی‌خوام")
+        )
+
+    def test_persian_color_shade_is_recognized(self):
+        requested = MikeRAG._infer_requested_color("یه ماگ سبز لیمویی می‌خوام")
+        self.assertEqual(requested["key"], "lime_green")
+
+    def test_out_of_stock_requested_color_offers_an_available_different_color(self):
+        blue_product = SimpleNamespace(
+            pk=42, name="ماگ آبی", specifications={"color": "blue"},
+            is_in_stock=False,
+        )
+        white_product = SimpleNamespace(
+            pk=43, name="ماگ سرامیکی سفید", specifications={"color": "white"},
+            is_in_stock=True,
+        )
+        blue_memory = SimpleNamespace(
+            product=blue_product, product_id=42, extracted_attributes={}
+        )
+        white_memory = SimpleNamespace(
+            product=white_product, product_id=43, extracted_attributes={}
+        )
+
+        with (
+            patch(
+                "shop_memory.rag.mike.ShopScopeGuard.classify",
+                return_value={"decision": "in_scope", "reason": "test"},
+            ),
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[1.0, 0.0]),
+            patch(
+                "shop_memory.rag.mike.ShopRetriever.search_products",
+                side_effect=[[blue_memory], [blue_memory, white_memory]],
+            ),
+            patch("shop_memory.rag.mike.LLMClient.chat") as llm_chat,
+        ):
+            result = MikeRAG.answer("یه ماگ آبی می‌خوام")
+
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["product_ids"], [43])
+        self.assertIn("موجود نیست", result["answer"])
+        self.assertIn("سفید", result["answer"])
+        self.assertIn("نه آبی", result["answer"])
+        llm_chat.assert_not_called()
+
+    def test_color_unavailable_answer_labels_white_item_as_an_alternative(self):
+        product = SimpleNamespace(
+            pk=41,
+            name="ماگ سرامیکی سفید",
+            specifications={"color": "white ceramic"},
+            is_in_stock=True,
+        )
+        memory = SimpleNamespace(product=product, product_id=41, extracted_attributes={})
+
+        with (
+            patch(
+                "shop_memory.rag.mike.ShopScopeGuard.classify",
+                return_value={"decision": "in_scope", "reason": "test"},
+            ),
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[1.0, 0.0]),
+            patch(
+                "shop_memory.rag.mike.ShopRetriever.search_products",
+                side_effect=[[], [memory]],
+            ) as search,
+            patch("shop_memory.rag.mike.LLMClient.chat") as llm_chat,
+        ):
+            result = MikeRAG.answer("یه ماگ آبی می‌خوام")
+
+        first_filters = search.call_args_list[0].kwargs["filters"]
+        second_filters = search.call_args_list[1].kwargs["filters"]
+        self.assertEqual(first_filters["color"], "blue")
+        self.assertNotIn("color", second_filters)
+        self.assertEqual(result["status"], "answered")
+        self.assertEqual(result["product_ids"], [41])
+        self.assertIn("آبی", result["answer"])
+        self.assertIn("سفید", result["answer"])
+        self.assertIn("نه آبی", result["answer"])
+        llm_chat.assert_not_called()
+
+

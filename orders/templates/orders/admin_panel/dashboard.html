@@ -1,0 +1,66 @@
+{% extends "orders/admin_panel/base.html" %}
+{% block title %}نمای کلی سفارش‌ها{% endblock %}
+{% block page_heading %}نمای کلی سفارش‌ها{% endblock %}
+{% block content %}
+<section class="oa-hero">
+  <div class="oa-hero-copy">
+    <span class="oa-kicker">JOEY · ORDER OPERATIONS</span>
+    <h2>همه‌چیز از اینجا <em>روشن است.</em></h2>
+    <p>سفارش‌های تازه، پرداخت‌های آزمایشی و وضعیت ارسال را در یک نگاه بررسی کن.</p>
+    <a class="oa-primary" href="{% url 'orders_admin:list' %}">مشاهده همه سفارش‌ها <span>←</span></a>
+  </div>
+  <div class="oa-hero-art" aria-hidden="true"><span>PG</span><i>✦</i><b>ORDERS</b></div>
+  <span class="oa-orbit oa-orbit-one"></span><span class="oa-orbit oa-orbit-two"></span>
+</section>
+
+<div class="oa-stats-grid">
+  <article class="oa-stat oa-stat-cyan"><span class="oa-stat-icon">▤</span><div><small>کل سفارش‌ها</small><strong>{{ orders_total }}</strong></div><span class="oa-stat-note">ALL TIME</span></article>
+  <article class="oa-stat oa-stat-yellow"><span class="oa-stat-icon">◷</span><div><small>در انتظار پرداخت</small><strong>{{ pending_payment_count }}</strong></div><span class="oa-stat-note">PENDING</span></article>
+  <article class="oa-stat oa-stat-lime"><span class="oa-stat-icon">✓</span><div><small>پرداخت‌شده</small><strong>{{ paid_count }}</strong></div><span class="oa-stat-note">PAID</span></article>
+  <article class="oa-stat oa-stat-purple"><span class="oa-stat-icon">⌁</span><div><small>در حال پردازش</small><strong>{{ processing_count }}</strong></div><span class="oa-stat-note">PROCESSING</span></article>
+  <article class="oa-stat oa-stat-pink"><span class="oa-stat-icon">➜</span><div><small>ارسال‌شده</small><strong>{{ shipping_count }}</strong></div><span class="oa-stat-note">SHIPPED</span></article>
+  <article class="oa-stat oa-stat-green"><span class="oa-stat-icon">★</span><div><small>تحویل‌شده</small><strong>{{ delivered_count }}</strong></div><span class="oa-stat-note">DELIVERED</span></article>
+</div>
+
+<div class="oa-dashboard-grid">
+  <section class="oa-panel oa-revenue-panel">
+    <div class="oa-panel-heading"><div><span class="oa-kicker">PAID ORDERS ONLY</span><h3>مجموع مبلغ سفارش‌های پرداخت‌شده</h3></div><span class="oa-panel-icon">◈</span></div>
+    {% for row in revenue_rows %}
+      <strong class="oa-revenue">{{ row.amount_display|floatformat:0 }} <small>{{ row.currency_display }}</small></strong>
+    {% empty %}
+      <strong class="oa-revenue">۰ <small>تومان</small></strong>
+    {% endfor %}
+    <p>مبلغ هر واحد پول جداگانه محاسبه می‌شود و فقط سفارش‌هایی در آن لحاظ می‌شوند که وضعیت پرداختشان «پرداخت‌شده» است.</p>
+  </section>
+  <section class="oa-panel oa-quick-panel">
+    <div class="oa-panel-heading"><div><span class="oa-kicker">QUICK ACCESS</span><h3>دسترسی سریع</h3></div></div>
+    <a href="{% url 'orders_admin:list' %}?payment=pending" class="oa-quick-link"><span class="oa-quick-symbol yellow">◷</span><span><strong>صف پرداخت‌های معلق</strong><small>سفارش‌هایی که هنوز پرداخت نشده‌اند</small></span><b>←</b></a>
+    <a href="{% url 'orders_admin:list' %}?status=shipped" class="oa-quick-link"><span class="oa-quick-symbol cyan">➜</span><span><strong>سفارش‌های ارسال‌شده</strong><small>پیگیری وضعیت ارسال و تحویل</small></span><b>←</b></a>
+    <a href="{% url 'orders_admin:list' %}?status=cancelled" class="oa-quick-link"><span class="oa-quick-symbol pink">×</span><span><strong>سفارش‌های لغوشده</strong><small>بررسی سفارش‌های لغوشده</small></span><b>←</b></a>
+  </section>
+</div>
+
+<section class="oa-panel oa-recent-panel">
+  <div class="oa-panel-heading"><div><span class="oa-kicker">LATEST ACTIVITY</span><h3>آخرین سفارش‌ها</h3><p>جدیدترین سفارش‌های ثبت‌شده در فروشگاه</p></div><a class="oa-text-link" href="{% url 'orders_admin:list' %}">آرشیو کامل ↗</a></div>
+  <div class="oa-table-wrap">
+    <table class="oa-table">
+      <thead><tr><th>سفارش</th><th>مشتری</th><th>وضعیت</th><th>پرداخت</th><th>مبلغ</th><th>تاریخ</th><th></th></tr></thead>
+      <tbody>
+      {% for order in recent_orders %}
+        <tr>
+          <td><strong class="oa-order-number">{{ order.order_number }}</strong><small>{{ order.items_count }} ردیف کالا</small></td>
+          <td><strong>{{ order.full_name }}</strong><small>{{ order.phone }}</small></td>
+          <td><span class="oa-badge oa-status-{{ order.status }}">{{ order.get_status_display }}</span></td>
+          <td><span class="oa-badge oa-payment-{{ order.payment_status }}">{{ order.get_payment_status_display }}</span></td>
+          <td class="oa-money">{{ order.total_display|floatformat:0 }} <small>{{ order.display_currency }}</small></td>
+          <td>{{ order.created_at|date:"Y/m/d H:i" }}</td>
+          <td><a class="oa-row-link" href="{% url 'orders_admin:detail' pk=order.pk %}">جزئیات ↗</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7"><div class="oa-empty">هنوز سفارشی ثبت نشده است.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -25,10 +25,13 @@
 <section class="container section-block category-section">
   <div class="section-heading"><div><span class="section-kicker">FIND YOUR THING</span><h2>دنیای موردعلاقه‌ات، <em>از اینجا شروع می‌شود.</em></h2></div><a class="section-link" href="{% block categories_url %}{% url 'shop:product_list' %}{% endblock %}">همه دسته‌ها <span>←</span></a></div>
   <div class="category-grid">
-    <a class="category-tile category-album" href="{% block albums_url %}{% url 'shop:product_list' %}?type=album{% endblock %}"><span class="category-symbol">▣</span><span class="category-title">آلبوم فیزیکی</span><small>برای کلکسیونرها</small><b>01</b></a>
-    <a class="category-tile category-poster" href="{% block posters_url %}{% url 'shop:product_list' %}?type=poster{% endblock %}"><span class="category-symbol">▤</span><span class="category-title">پوستر و چاپ</span><small>رنگی برای دیوارها</small><b>02</b></a>
-    <a class="category-tile category-mug" href="{% block mugs_url %}{% url 'shop:product_list' %}?type=mug{% endblock %}"><span class="category-symbol">☕</span><span class="category-title">ماگ و اکسسوری</span><small>موسیقی در روزمره</small><b>03</b></a>
-    <a class="category-tile category-memorabilia" href="{% block memorabilia_url %}{% url 'shop:product_list' %}?type=memorabilia{% endblock %}"><span class="category-symbol">✦</span><span class="category-title">یادگاری‌ها</span><small>چیزهای خاص و کوچک</small><b>04</b></a>
+    <a class="category-tile category-album" href="{% block albums_url %}{% url 'shop:product_list' %}?type=album{% endblock %}"><span class="category-symbol">▣</span><span class="category-title">آلبوم و وینیل</span><small>نسخه‌های فیزیکی و صفحه موسیقی</small><b>01</b></a>
+    <a class="category-tile category-poster" href="{% block posters_url %}{% url 'shop:product_list' %}?type=poster{% endblock %}"><span class="category-symbol">▤</span><span class="category-title">پوستر و چاپ</span><small>هنر موسیقی برای دیوارها</small><b>02</b></a>
+    <a class="category-tile category-mug" href="{% block mugs_url %}{% url 'shop:product_list' %}?type=mug{% endblock %}"><span class="category-symbol">☕</span><span class="category-title">ماگ و لیوان</span><small>موسیقی در استفاده روزمره</small><b>03</b></a>
+    <a class="category-tile category-apparel" href="{% url 'shop:product_list' %}?type=apparel"><span class="category-symbol">✦</span><span class="category-title">پوشاک</span><small>تی‌شرت و هودی هواداری</small><b>04</b></a>
+    <a class="category-tile category-accessories" href="{% url 'shop:product_list' %}?type=accessories"><span class="category-symbol">⌁</span><span class="category-title">اکسسوری</span><small>استیکر، کیف و جاکلیدی</small><b>05</b></a>
+    <a class="category-tile category-collectible" href="{% url 'shop:product_list' %}?type=collectible"><span class="category-symbol">♛</span><span class="category-title">کلکسیونی</span><small>آیتم‌های خاص برای طرفدارها</small><b>06</b></a>
+    <a class="category-tile category-memorabilia" href="{% block memorabilia_url %}{% url 'shop:product_list' %}?type=other{% endblock %}"><span class="category-symbol">♫</span><span class="category-title">سایر یادگاری‌ها</span><small>چیزهای متفاوت از دنیای موسیقی</small><b>07</b></a>
   </div>
 </section>
 

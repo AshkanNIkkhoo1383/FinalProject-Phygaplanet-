@@ -165,79 +165,34 @@
   }
 
   function setupCatalog() {
-    const root = document.querySelector('[data-catalog]');
-    if (!root) return;
-    const grid = root.querySelector('[data-product-grid]');
-    if (!grid) return;
-    const search = root.querySelector('[data-product-search]');
-    const categories = [...root.querySelectorAll('[data-category-filter]')];
-    const stock = root.querySelector('[data-stock-filter]');
-    const price = root.querySelector('[data-price-filter]');
-    const priceLabel = root.querySelector('[data-price-label]');
-    const sort = root.querySelector('[data-sort-products]');
-    const resultCount = root.querySelector('[data-result-count]');
-    const noResults = root.querySelector('[data-no-results]');
+    const form = document.querySelector('[data-catalog-form]');
+    if (!form) return;
 
-    const applyFilters = () => {
-      const query = normalize(search?.value);
-      const category = categories.find((item) => item.checked)?.value || 'all';
-      const onlyStock = Boolean(stock?.checked);
-      const maxPrice = Number(price?.value || Number.MAX_SAFE_INTEGER);
-      const cards = [...grid.querySelectorAll('[data-product-card]')];
-      let visible = 0;
-      cards.forEach((card) => {
-        const name = normalize(card.dataset.name);
-        const cardCategory = card.dataset.category || '';
-        const cardPrice = Number(card.dataset.price || 0);
-        const cardStock = Number(card.dataset.stock || 0);
-        const matches = (!query || name.includes(query)) && (category === 'all' || cardCategory === category) && (!onlyStock || cardStock > 0) && cardPrice <= maxPrice;
-        card.hidden = !matches;
-        if (matches) visible += 1;
-      });
-      if (resultCount) resultCount.textContent = visible.toLocaleString('fa-IR');
-      if (noResults) noResults.hidden = visible > 0;
-      if (priceLabel) priceLabel.textContent = money(maxPrice);
-      applySort();
+    const search = form.querySelector('[data-product-search]');
+    const submit = () => {
+      if (typeof form.requestSubmit === 'function') form.requestSubmit();
+      else form.submit();
     };
 
-    const applySort = () => {
-      const mode = sort?.value || 'recommended';
-      const cards = [...grid.querySelectorAll('[data-product-card]')];
-      cards.sort((a, b) => {
-        if (mode === 'price-asc') return Number(a.dataset.price || 0) - Number(b.dataset.price || 0);
-        if (mode === 'price-desc') return Number(b.dataset.price || 0) - Number(a.dataset.price || 0);
-        if (mode === 'name') return normalize(a.dataset.name).localeCompare(normalize(b.dataset.name), 'fa');
-        return 0;
-      });
-      cards.forEach((card) => grid.appendChild(card));
-    };
-
-    [search, stock, price, sort, ...categories].filter(Boolean).forEach((control) => {
-      control.addEventListener(control === search ? 'input' : 'change', applyFilters);
+    // Category, stock and sort controls are backed by Django GET filters.
+    // Avoid filtering just the cards on the current paginated page.
+    form.querySelectorAll('[data-auto-submit]').forEach((control) => {
+      control.addEventListener('change', submit);
     });
+
     search?.addEventListener('keydown', (event) => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      const endpoint = root.dataset.catalogUrl;
-      if (!endpoint) return;
-      const url = new URL(endpoint, window.location.origin);
-      if (search.value.trim()) url.searchParams.set('q', search.value.trim());
-      const category = categories.find((item) => item.checked)?.value || 'all';
-      if (category !== 'all') url.searchParams.set('type', category);
-      if (stock?.checked) url.searchParams.set('available', '1');
-      window.location.assign(url.toString());
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        submit();
+      }
     });
-    root.querySelectorAll('[data-filter-reset]').forEach((button) => {
+
+    form.querySelectorAll('[data-filter-reset]').forEach((button) => {
       button.addEventListener('click', () => {
-        if (search) search.value = '';
-        if (stock) stock.checked = false;
-        if (price) price.value = price.max;
-        if (sort) sort.value = 'recommended';
-        categories.forEach((item) => { item.checked = item.value === 'all'; });
-        applyFilters();
+        const endpoint = form.dataset.catalogUrl;
+        if (endpoint) window.location.assign(endpoint);
       });
     });
-    applyFilters();
   }
 
   function createCartItem(item) {

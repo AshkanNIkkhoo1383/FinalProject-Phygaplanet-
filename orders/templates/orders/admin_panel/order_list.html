@@ -1,0 +1,45 @@
+{% extends "orders/admin_panel/base.html" %}
+{% block title %}همه سفارش‌ها{% endblock %}
+{% block page_heading %}مدیریت و جست‌وجوی سفارش‌ها{% endblock %}
+{% block content %}
+<div class="oa-page-intro"><div><span class="oa-kicker">ORDER DIRECTORY</span><h2>همه سفارش‌ها</h2><p>سفارش‌ها را بر اساس شماره، مشتری، وضعیت پرداخت یا مرحله ارسال پیدا کن.</p></div><span class="oa-result-count">{{ result_count }} نتیجه</span></div>
+
+<section class="oa-panel oa-filter-panel">
+  <form method="get" class="oa-filter-form">
+    <div class="oa-search-field"><label for="order-search">جست‌وجو</label><input id="order-search" name="q" value="{{ q }}" placeholder="شماره سفارش، نام، موبایل، ایمیل یا شهر"></div>
+    <div><label for="order-status">وضعیت سفارش</label><select id="order-status" name="status"><option value="">همه وضعیت‌ها</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div><label for="payment-status">وضعیت پرداخت</label><select id="payment-status" name="payment"><option value="">همه پرداخت‌ها</option>{% for value,label in payment_choices %}<option value="{{ value }}" {% if payment_status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <button class="oa-primary" type="submit">اعمال فیلتر <span>⌕</span></button>
+    <a class="oa-reset" href="{% url 'orders_admin:list' %}">پاک‌کردن</a>
+  </form>
+</section>
+
+<section class="oa-panel oa-list-panel">
+  <div class="oa-table-wrap">
+    <table class="oa-table">
+      <thead><tr><th>شماره سفارش</th><th>مشتری</th><th>وضعیت سفارش</th><th>پرداخت</th><th>مبلغ نهایی</th><th>تاریخ ثبت</th><th>جزئیات</th></tr></thead>
+      <tbody>
+      {% for order in page_obj.object_list %}
+        <tr>
+          <td><strong class="oa-order-number">{{ order.order_number }}</strong><small>{{ order.items_count }} ردیف کالا</small></td>
+          <td><strong>{{ order.full_name }}</strong><small>{{ order.phone }}</small></td>
+          <td><span class="oa-badge oa-status-{{ order.status }}">{{ order.get_status_display }}</span></td>
+          <td><span class="oa-badge oa-payment-{{ order.payment_status }}">{{ order.get_payment_status_display }}</span></td>
+          <td class="oa-money">{{ order.total_display|floatformat:0 }} <small>{{ order.display_currency }}</small></td>
+          <td>{{ order.created_at|date:"Y/m/d H:i" }}</td>
+          <td><a class="oa-row-link" href="{% url 'orders_admin:detail' pk=order.pk %}">بازکردن ↗</a></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="7"><div class="oa-empty"><strong>سفارشی پیدا نشد.</strong><p>عبارت جست‌وجو یا فیلترها را تغییر بده.</p></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page_obj.has_other_pages %}
+    <nav class="oa-pagination" aria-label="صفحه‌بندی سفارش‌ها">
+      <span>صفحه {{ page_obj.number }} از {{ page_obj.paginator.num_pages }}</span>
+      <div>{% if page_obj.has_previous %}<a href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_obj.previous_page_number }}">قبلی</a>{% endif %}{% if page_obj.has_next %}<a href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_obj.next_page_number }}">بعدی</a>{% endif %}</div>
+    </nav>
+  {% endif %}
+</section>
+{% endblock %}

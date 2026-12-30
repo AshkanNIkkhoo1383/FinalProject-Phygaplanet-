@@ -5,7 +5,6 @@ from django.utils import timezone
 
 from shop.models import Product, ProductInteraction
 from orders.models import Order, OrderItem, OrderStatusHistory
-from orders.services.test_payment import TestPaymentService
 
 
 class OrderCreationError(Exception):
@@ -17,8 +16,8 @@ def create_order_from_checkout(*, request, buyer_data, items, subtotal_raw, curr
     """Adapter called by shop.services.checkout through SHOP_ORDER_CREATOR.
 
     Prices and stock are checked again from the database. The values posted by
-    localStorage are never trusted. Payment is simulated and is always clearly
-    marked as a test payment.
+    localStorage are never trusted. Checkout creates a pending order; a separate
+    owner-authorized POST performs the clearly-labelled test payment.
     """
     checkout_key = buyer_data.get("checkout_key")
     if checkout_key:
@@ -125,40 +124,100 @@ def create_order_from_checkout(*, request, buyer_data, items, subtotal_raw, curr
             currency_code=product.currency_code,
         )
 
-    # Test-only payment: create a clearly-labelled simulation record.
-    payment = TestPaymentService.complete(order)
-    if payment.status != payment.Status.SUCCEEDED:
-        order.payment_status = Order.PaymentStatus.FAILED
-        order.save(update_fields=["payment_status", "updated_at"])
-        raise OrderCreationError("پرداخت آزمایشی ناموفق بود.")
+    # Payment is deliberately not executed during checkout. The customer is
+    # redirected to the tracking page and must explicitly confirm the test payment.
+    return order
 
-    # Reduce stock only after the simulated payment succeeded.
-    for row in prepared:
-        product = row["product"]
-        quantity = row["quantity"]
-        product.stock_quantity = max(0, product.stock_quantity - quantity)
-        product.purchase_count += quantity
+
+@transaction.atomic
+def pay_order_with_test_payment(order, *, changed_by=None):
+    """Complete an explicitly confirmed local test payment exactly once.
+
+    The payment is simulated only; no bank, card data or real money is involved.
+    Stock and purchase analytics are changed only after the test payment succeeds.
+    """
+    from orders.services.test_payment import TestPaymentService
+
+    locked_order = Order.objects.select_for_update().get(pk=order.pk)
+
+    if locked_order.payment_status == Order.PaymentStatus.PAID:
+        return locked_order
+    if (
+        locked_order.status != Order.Status.PENDING_PAYMENT
+        or locked_order.payment_status != Order.PaymentStatus.PENDING
+    ):
+        raise OrderCreationError("این سفارش در وضعیت قابل پرداخت آزمایشی نیست.")
+
+    items = list(
+        locked_order.items.select_related("product", "product__category").order_by("pk")
+    )
+    if not items:
+        raise OrderCreationError("این سفارش کالایی برای پرداخت ندارد.")
+
+    product_ids = [item.product_id for item in items if item.product_id]
+    if len(product_ids) != len(items):
+        raise OrderCreationError("یکی از کالاهای سفارش دیگر در دسترس نیست؛ پرداخت انجام نشد.")
+
+    locked_products = {
+        product.pk: product
+        for product in Product.objects.select_for_update()
+        .select_related("category")
+        .filter(pk__in=product_ids)
+        .order_by("pk")
+    }
+
+    for item in items:
+        product = locked_products.get(item.product_id)
+        if (
+            product is None
+            or product.status != "published"
+            or not product.category.is_active
+        ):
+            raise OrderCreationError(
+                f"کالای «{item.product_name}» دیگر برای خرید فعال نیست؛ پرداخت انجام نشد."
+            )
+        if not product.allow_backorder and item.quantity > product.stock_quantity:
+            raise OrderCreationError(
+                f"موجودی «{item.product_name}» کافی نیست؛ سفارش هنوز پرداخت نشده است."
+            )
+
+    payment = TestPaymentService.complete(locked_order)
+    if payment.status != payment.Status.SUCCEEDED:
+        raise OrderCreationError("پرداخت آزمایشی موفق نبود.")
+
+    user = locked_order.user
+    for item in items:
+        product = locked_products[item.product_id]
+        product.stock_quantity = max(0, product.stock_quantity - item.quantity)
+        product.purchase_count += item.quantity
         product.save(update_fields=["stock_quantity", "purchase_count", "updated_at"])
         ProductInteraction.objects.create(
             user=user,
             product=product,
             event_type="purchase",
             source="direct",
-            session_key=request.session.session_key or "",
-            quantity=quantity,
-            price_at_event=row["unit_price"],
-            metadata={"order_number": order.order_number, "payment_mode": "test"},
+            session_key=locked_order.session_key,
+            quantity=item.quantity,
+            price_at_event=item.unit_price,
+            metadata={
+                "order_number": locked_order.order_number,
+                "payment_mode": "test",
+                "payment_reference": payment.transaction_reference,
+            },
         )
 
-    previous_status = order.status
-    order.status = Order.Status.PROCESSING
-    order.payment_status = Order.PaymentStatus.PAID
-    order.paid_at = timezone.now()
-    order.save(update_fields=["status", "payment_status", "paid_at", "updated_at"])
+    previous_status = locked_order.status
+    locked_order.status = Order.Status.PROCESSING
+    locked_order.payment_status = Order.PaymentStatus.PAID
+    locked_order.paid_at = payment.paid_at or timezone.now()
+    locked_order.save(
+        update_fields=["status", "payment_status", "paid_at", "updated_at"]
+    )
     OrderStatusHistory.objects.create(
-        order=order,
+        order=locked_order,
         from_status=previous_status,
         to_status=Order.Status.PROCESSING,
-        note="پرداخت آزمایشی با موفقیت شبیه‌سازی شد؛ سفارش وارد مرحله پردازش شد.",
+        note="پرداخت آزمایشی با تأیید کاربر شبیه‌سازی شد؛ سفارش وارد مرحله پردازش شد.",
+        changed_by=changed_by,
     )
-    return order
+    return locked_order

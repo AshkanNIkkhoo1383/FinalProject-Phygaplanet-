@@ -34,6 +34,7 @@
       <a class="nav-link {% if request.resolver_match.url_name == 'interactions' %}active{% endif %}" href="{% url 'music_memory_admin:interactions' %}"><span>⌁</span> رفتار شنوندگان</a>
       <a class="nav-link {% if request.resolver_match.url_name == 'profiles' %}active{% endif %}" href="{% url 'music_memory_admin:profiles' %}"><span>♡</span> پروفایل سلیقه</a>
       <a class="nav-link {% if request.resolver_match.url_name == 'playlists' %}active{% endif %}" href="{% url 'music_memory_admin:playlists' %}"><span>☷</span> پلی‌لیست‌ها</a>
+      <a class="nav-link" href="{% url 'orders_admin:dashboard' %}"><span>▤</span> مدیریت سفارش‌ها</a>
       <a class="nav-link" href="/admin/music/song/"><span>⚙</span> Django Admin موسیقی</a>
       <a class="nav-link" href="{% url 'shop_memory_admin:dashboard' %}"><span>♛</span> مدیریت Shop Memory</a>
     </nav>
