@@ -139,6 +139,7 @@ Only classify it.
     @classmethod
     def _is_obvious_shop_request(cls, message):
         text = cls._normalize_text(message)
+        padded_text = f" {text} "
         if any(term in text for term in (
             "اطلاعیه", "اعلان", "پیام ادمین", "پیام مدیر",
             "پیام پشتیبانی", "پیام جدید", "از ادمین",
