@@ -710,6 +710,18 @@ Rules:
                 )
             return {**base, "answer": answer}
 
+        if cls._is_album_mood_question(query):
+            if not cls._product_has_mood_evidence(products[0]) and not knowledge:
+                return {
+                    **base,
+                    "answer": (
+                        f"برای توصیف حس‌وحال «{product_name}»، اطلاعات مستند کافی "
+                        "در توضیحات، برچسب‌ها یا منابع منتشرشده فروشگاه ثبت نشده است؛ "
+                        "نمی‌خواهم فضای آلبوم را حدس بزنم."
+                    ),
+                }
+            return None
+
         release_year_question = any(term in text for term in (
             "چه سالی", "سال انتشار", "چه سالی اومده", "release year",
         ))
@@ -718,6 +730,7 @@ Rules:
             "تاریخ دقیق", "تاریخ کامل", "تاریخ انتشار",
             "تاریخ انتشارش", "چه روزی", "چه ماهی",
             "کی منتشر", "کی اومد", "کی اومده",
+            "چه زمانی منتشر", "زمان انتشار", "تاریخ انتشار کی بوده",
             "release date", "what date", "what day",
             "when was it released", "when did it come out",
         ))
@@ -781,6 +794,7 @@ Rules:
             "description": cls._clip(getattr(product, "description", ""), 1600),
             "tags": cls._safe_attributes(getattr(product, "tags", [])),
             "music_genres": cls._safe_attributes(getattr(product, "music_genres", [])),
+            "mood": cls._extract_product_mood(memory),
             "price": str(product.current_price),
             "currency": product.currency_code,
             "in_stock": bool(product.is_in_stock),
@@ -902,11 +916,18 @@ Rules:
 
             inferred_product_type = cls._infer_product_type(query)
             requested_color = cls._infer_requested_color(query)
+            gift_request = cls._is_gift_request(query)
+            budget_filters = cls._infer_price_filters(query)
 
             if inferred_product_type:
                 retrieval_filters["product_type"] = inferred_product_type
             if requested_color:
                 retrieval_filters["color"] = requested_color["key"]
+            if gift_request:
+                retrieval_filters["in_stock"] = True
+            for key in ("currency_code", "min_price", "max_price"):
+                if key in budget_filters:
+                    retrieval_filters[key] = budget_filters[key]
 
             is_product_followup = ShopScopeGuard.is_product_followup(query, history)
             history_product_ids = (
@@ -931,7 +952,12 @@ Rules:
                 cls._contextual_knowledge_query(query, history_products)
                 if history_products else query
             )
+            product_search_query = cls._gift_search_query(query)
             query_vector = EmbeddingService.encode_query(knowledge_query)
+            product_query_vector = (
+                query_vector if history_products
+                else EmbeddingService.encode_query(product_search_query)
+            )
 
             if history_products:
                 # Keep the exact product(s) from the previous recommendation as
@@ -939,10 +965,10 @@ Rules:
                 products = history_products[:3]
             else:
                 products = ShopRetriever.search_products(
-                    query_vector=query_vector,
+                    query_vector=product_query_vector,
                     filters=retrieval_filters,
                     top_k=3,
-                    query_text=query,
+                    query_text=product_search_query,
                 )
 
             # A requested color is a purchasable match only when at least
@@ -1008,6 +1034,9 @@ Rules:
             knowledge = cls._filter_artist_biography_knowledge(
                 query, history_products, knowledge
             ) if history_products else knowledge
+            knowledge = cls._filter_album_mood_knowledge(
+                query, history_products, knowledge
+            ) if history_products else knowledge
 
             direct_followup = (
                 cls._direct_product_followup_answer(query, products, knowledge)
@@ -1019,7 +1048,12 @@ Rules:
             if not products and not knowledge:
                 return {
                     "status": "no_results",
-                    "answer": "در حال حاضر محصول یا راهنمای مرتبطی در اطلاعات فروشگاه پیدا نکردم. می‌توانی درخواستت را کمی دقیق‌تر بیان کنی؟",
+                    "answer": (
+                        "در بازه بودجه‌ای که گفتی، کالای موسیقیِ موجود و قابل‌خریدی "
+                        "در کاتالوگ پیدا نکردم. می‌توانی سقف بودجه را کمی افزایش بدهی؟"
+                        if gift_request and budget_filters
+                        else "در حال حاضر محصول یا راهنمای مرتبطی در اطلاعات فروشگاه پیدا نکردم. می‌توانی درخواستت را کمی دقیق‌تر بیان کنی؟"
+                    ),
                     "product_ids": [],
                     "knowledge_ids": [],
                     "retrieved_product_count": 0,
@@ -1037,6 +1071,13 @@ Rules:
                     "product_type": inferred_product_type,
                     "color": requested_color["label"] if requested_color else None,
                     "color_is_hard_constraint": bool(requested_color),
+                    "gift_request": gift_request,
+                    "budget": {
+                        key: value for key, value in budget_filters.items()
+                    } if budget_filters else None,
+                    "budget_is_hard_constraint": bool(
+                        "min_price" in budget_filters or "max_price" in budget_filters
+                    ),
                 },
                 "products": [cls.serialize_product(item) for item in products],
                 "knowledge": [cls.serialize_knowledge(item) for item in knowledge],
@@ -1080,7 +1121,17 @@ Rules:
                 "an alternative a match. If a requested color is unavailable, "
                 "say that before mentioning any differently colored alternative. "
                 "Only recommend a product when you explicitly write its exact "
-                "product name in your answer. If conversation_product_context.is_follow_up "
+                "product name in your answer. For gift requests, recommend only "
+                "in-stock music merchandise that satisfies every parsed budget "
+                "bound; prices and currencies must be copied from the live product "
+                "records. The budget is a hard filter, not a soft suggestion. "
+                "The user's Persian budget is converted from toman to IRR for "
+                "database filtering when no explicit currency is supplied; do not "
+                "misstate the database price or currency. For album mood questions, "
+                "use only explicit mood fields, mood-related tags/descriptions or "
+                "published knowledge about the exact album; a genre alone does not "
+                "prove an emotional mood. If evidence is missing, say so. "
+                "If conversation_product_context.is_follow_up "
                 "is true, answer about the product in that context rather than retrieving "
                 "an unrelated item, and mention its exact product name. For an album "
                 "release question, use release_year only. For an artist biography, use only "
