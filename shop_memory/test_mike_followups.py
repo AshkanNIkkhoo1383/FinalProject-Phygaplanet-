@@ -34,6 +34,14 @@ class MikeProductFollowupScopeTests(SimpleTestCase):
             ShopScopeGuard.is_product_followup("این آلبوم چه سالی منتشر شده؟", self.history)
         )
 
+    def test_colloquial_release_date_followup_is_in_scope_without_classifier_llm(self):
+        query = "این آلبوم توی چه تاریخی منتشر شده؟"
+        self.assertTrue(ShopScopeGuard.is_product_followup(query, self.history))
+        with patch("shop_memory.services.scope_guard.LLMClient.chat") as llm_chat:
+            result = ShopScopeGuard.classify(query, history=self.history)
+        self.assertEqual(result["decision"], "in_scope")
+        llm_chat.assert_not_called()
+
     def test_artist_biography_without_previous_product_is_not_product_followup(self):
         self.assertFalse(
             ShopScopeGuard.is_product_followup("بیوگرافی خواننده را بگو", [])
@@ -203,5 +211,26 @@ class MikeProductFollowupRAGTests(TestCase):
         self.assertEqual(result["status"], "answered")
         self.assertIn("Artist Example", result["answer"])
         self.assertIn("بیوگرافی تأییدشده", result["answer"])
+        self.assertEqual(result["product_ids"], [self.product.pk])
+        llm_chat.assert_not_called()
+
+    def test_exact_release_date_followup_reports_year_without_inventing_day_or_month(self):
+        history = [{
+            "role": "assistant",
+            "content": f"{self.product.name} را پیشنهاد می‌کنم.",
+            "product_ids": [self.product.pk],
+        }]
+        with (
+            patch("shop_memory.rag.mike.EmbeddingService.encode_query", return_value=[0.1, 0.2]),
+            patch("shop_memory.rag.mike.ShopRetriever.search_knowledge", return_value=[]),
+            patch("shop_memory.rag.mike.LLMClient.chat") as llm_chat,
+        ):
+            result = MikeRAG.answer(
+                "این آلبوم توی چه تاریخی منتشر شده؟",
+                history=history,
+            )
+        self.assertEqual(result["status"], "answered")
+        self.assertIn("1998", result["answer"])
+        self.assertIn("روز و ماه", result["answer"])
         self.assertEqual(result["product_ids"], [self.product.pk])
         llm_chat.assert_not_called()
