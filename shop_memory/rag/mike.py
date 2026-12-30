@@ -729,11 +729,12 @@ Rules:
                 ),
             }
 
-        state_text = (
-            "در حال بررسی است."
-            if ticket.status == ShopSupportTicket.Status.IN_PROGRESS
-            else "هنوز پاسخی برای آن ثبت نشده و در صف بررسی ادمین قرار دارد."
-        )
+        if ticket.status == ShopSupportTicket.Status.CLOSED:
+            state_text = "درخواست شما توسط پشتیبانی بسته شده است. اگر موضوع هنوز حل نشده، یک پیام تازه برای ادمین بفرست."
+        elif ticket.status == ShopSupportTicket.Status.IN_PROGRESS:
+            state_text = "درخواست شما در حال بررسی ادمین است."
+        else:
+            state_text = "هنوز پاسخ عمومی برای درخواست شما ثبت نشده و پیام در صف رسیدگی ادمین قرار دارد."
         return {
             **base,
             "answer": (
