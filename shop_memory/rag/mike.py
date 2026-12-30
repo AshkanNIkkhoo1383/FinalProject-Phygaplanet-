@@ -662,6 +662,26 @@ Rules:
         }
 
     @classmethod
+    def _announcement_response(cls, announcements):
+        if not announcements:
+            answer = "در حال حاضر اطلاعیه یا پیام فعالی از ادمین برای نمایش پیدا نکردم."
+        else:
+            lines = ["پیام ادمین مرتبط با این موضوع:"]
+            for item in announcements:
+                lines.append(
+                    f"«{item.title}» ({item.created_at:%Y-%m-%d}): {item.body}"
+                )
+            answer = "\n\n".join(lines)
+        return {
+            "status": "answered",
+            "answer": answer,
+            "product_ids": [],
+            "knowledge_ids": [],
+            "retrieved_product_count": 0,
+            "retrieved_chunk_count": 0,
+        }
+
+    @classmethod
     def _is_support_reply_question(cls, query):
         text = cls._normalize_query_text(query)
         return any(term in text for term in (
@@ -1031,25 +1051,17 @@ Rules:
         if cls._is_support_reply_question(query):
             return cls._support_ticket_answer(user)
 
+        contextual_announcements = cls._find_relevant_announcements(query, user)
         if cls._is_admin_announcement_query(query):
-            announcements = cls._find_relevant_announcements(query, user)
-            if announcements:
-                lines = ["این پیام‌ها و اطلاعیه‌های فعال ادمین برای شما ثبت شده‌اند:"]
-                for item in announcements:
-                    lines.append(
-                        f"«{item.title}» ({item.created_at:%Y-%m-%d}): {item.body}"
-                    )
-                answer = "\n\n".join(lines)
-            else:
-                answer = "در حال حاضر اطلاعیه یا پیام فعالی از ادمین برای نمایش پیدا نکردم."
-            return {
-                "status": "answered",
-                "answer": answer,
-                "product_ids": [],
-                "knowledge_ids": [],
-                "retrieved_product_count": 0,
-                "retrieved_chunk_count": 0,
-            }
+            return cls._announcement_response(contextual_announcements)
+
+        if (
+            contextual_announcements
+            and not ShopScopeGuard._is_obvious_shop_request(query)
+        ):
+            # A matching official notice can answer a store-policy question
+            # before the general scope classifier sees it as unrelated.
+            return cls._announcement_response(contextual_announcements)
 
         smalltalk_intent = classify_smalltalk(query)
         if smalltalk_intent:
@@ -1119,7 +1131,7 @@ Rules:
                 cls._history_product_ids(history) if is_product_followup else []
             )
             history_products = cls._load_history_products(history_product_ids)
-            admin_announcements = cls._find_relevant_announcements(query, user)
+            admin_announcements = contextual_announcements
 
             if is_product_followup and not history_products:
                 return {
