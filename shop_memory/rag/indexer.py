@@ -103,6 +103,7 @@ class MemoryIndexer:
                 memory.index_status = "failed"
                 empty_rows.append(memory)
                 result["failed_products"] += 1
+                result["failed_product_ids"].append(memory.pk)
                 result["errors"].append(f"ProductMemory {memory.pk}: empty searchable text")
                 continue
             if not memory.searchable_text:
@@ -144,6 +145,9 @@ class MemoryIndexer:
         except Exception as exc:
             logger.exception("Product memory indexing batch failed")
             result["failed_products"] += len(valid_rows)
+            result["failed_product_ids"].extend(
+                memory.pk for memory in valid_rows
+            )
             result["errors"].append(f"Product batch: {type(exc).__name__}: {exc}")
             for memory in valid_rows:
                 memory.index_status = "failed"
@@ -152,7 +156,9 @@ class MemoryIndexer:
     @classmethod
     def _index_chunk_batch(cls, rows, result, batch_size, model_name):
         valid_rows = [chunk for chunk in rows if (chunk.content or "").strip()]
-        result["skipped_chunks"] += len(rows) - len(valid_rows)
+        skipped_rows = [chunk for chunk in rows if not (chunk.content or "").strip()]
+        result["skipped_chunks"] += len(skipped_rows)
+        result["skipped_chunk_ids"].extend(chunk.pk for chunk in skipped_rows)
         if not valid_rows:
             return
 
@@ -176,14 +182,19 @@ class MemoryIndexer:
         except Exception as exc:
             logger.exception("Knowledge chunk indexing batch failed")
             result["failed_chunks"] += len(valid_rows)
+            result["failed_chunk_ids"].extend(
+                chunk.pk for chunk in valid_rows
+            )
             result["errors"].append(f"Chunk batch: {type(exc).__name__}: {exc}")
 
     @classmethod
-    def index_pending(cls, batch_size=None, force_reindex=False):
-        """Index one pending batch, or all rows in batches when force_reindex=True.
+    def index_pending(cls, batch_size=None, force_reindex=False, exclude_chunk_ids=None):
+        """Index one pending batch, or all rows when force_reindex=True.
 
-        Returns counts and error descriptions. With normal mode call this method
-        repeatedly until both `products` and `chunks` are zero.
+        Failed product memories are not retried automatically. Use the
+        management command's --retry-failed option to reset them explicitly.
+        Excluded chunk IDs let the command make progress after a failed or
+        empty chunk without retrying it repeatedly in the same run.
         """
         if batch_size is None:
             batch_size = getattr(settings, "SHOP_MEMORY_INDEX_BATCH_SIZE", 16)
@@ -198,6 +209,9 @@ class MemoryIndexer:
             "skipped_products": 0,
             "skipped_chunks": 0,
             "errors": [],
+            "failed_product_ids": [],
+            "failed_chunk_ids": [],
+            "skipped_chunk_ids": [],
         }
 
         product_qs = ProductMemory.objects.select_related(
@@ -205,10 +219,10 @@ class MemoryIndexer:
         )
         if not force_reindex:
             product_qs = product_qs.filter(
-                Q(index_status__in=("pending", "failed"))
+                Q(index_status="pending")
                 | ~Q(embedding_model=model_name)
                 | Q(content_hash="")
-            )
+            ).exclude(index_status="failed")
             product_rows = list(product_qs.order_by("pk")[:batch_size])
             product_batches = [product_rows] if product_rows else []
         else:
@@ -220,6 +234,8 @@ class MemoryIndexer:
         chunk_qs = KnowledgeChunk.objects.filter(
             document__status="published"
         ).select_related("document")
+        if exclude_chunk_ids:
+            chunk_qs = chunk_qs.exclude(pk__in=set(exclude_chunk_ids))
         if not force_reindex:
             chunk_qs = chunk_qs.filter(
                 Q(is_embedded=False) | ~Q(embedding_model=model_name)

@@ -1,5 +1,6 @@
 import json
 import uuid
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
@@ -10,6 +11,7 @@ from django.db.models import Q, F
 from django.http import JsonResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from .forms import CheckoutForm, ProductReviewForm
@@ -21,7 +23,7 @@ from .services.checkout import (
     configured_order_creator,
     get_order_number,
 )
-from .services.interactions import record_product_interaction
+from .services.interactions import ensure_session_key, record_product_interaction
 from .services.recommendations import (
     get_content_recommendations,
     get_frequently_bought_together,
@@ -70,7 +72,12 @@ def shop_home(request):
     """Show a user's behavior-based recommendations, with a popular fallback."""
     base = published_products()
     user = request.user if request.user.is_authenticated else None
-    featured = get_personalized_recommendations(user, limit=4)
+    session_key = ensure_session_key(request)
+    featured = get_personalized_recommendations(
+        user,
+        session_key=session_key,
+        limit=4,
+    )
     has_profile = bool(featured and getattr(featured[0], "recommendation_mode", "") == "personalized")
     newest = list(base.order_by("-created_at")[:4])
 
@@ -79,7 +86,7 @@ def shop_home(request):
     for position, item in enumerate(featured, start=1):
         record_product_interaction(
             request, item, event_type="impression", source="recommendation",
-            metadata={"placement": "home_featured", "position": position, "algorithm": "hybrid_v1"},
+            metadata={"placement": "home_featured", "position": position, "algorithm": "hybrid_mmr_v2"},
         )
 
     return render(request, "shop_ui/home.html", {
@@ -134,7 +141,20 @@ def product_list(request):
     elif sort == "name":
         queryset = queryset.order_by("name")
     else:
-        queryset = queryset.order_by("-popularity_score", "-purchase_count", "-created_at")
+        # Keep the catalogue's "recommended" sort aligned with the shop's
+        # implicit-feedback weights: purchases > cart adds > wishlists > views.
+        queryset = queryset.annotate(
+            recommendation_activity=(
+                F("purchase_count") * 10
+                + F("cart_add_count") * 8
+                + F("wishlist_count") * 7
+                + F("view_count") * 2
+            )
+        ).order_by(
+            "-recommendation_activity",
+            "-popularity_score",
+            "-created_at",
+        )
 
     paginator = Paginator(queryset, PAGE_SIZE)
     page_obj = paginator.get_page(request.GET.get("page"))
@@ -163,14 +183,16 @@ def product_list(request):
 @require_GET
 def product_detail(request, slug):
     product = get_object_or_404(published_products(), slug=slug)
-    record_product_interaction(
+    view_event = record_product_interaction(
         request,
         product,
         event_type="view",
         source=_source_from_request(request),
         search_query=request.GET.get("q", ""),
     )
-    return render(request, "shop_ui/product_detail.html", _detail_context(product, request=request))
+    context = _detail_context(product, request=request)
+    context["view_interaction_id"] = view_event.pk
+    return render(request, "shop_ui/product_detail.html", context)
 
 
 @require_GET
@@ -310,3 +332,41 @@ def track_cart_interaction(request):
         metadata={"via": "shop_ui"},
     )
     return JsonResponse({"ok": True})
+
+
+@require_POST
+def track_view_dwell(request):
+    """Attach visible time to the exact product-view event created for this page."""
+    try:
+        payload = json.loads(request.body.decode("utf-8"))
+        product_id = int(payload.get("product_id"))
+        interaction_id = int(payload.get("interaction_id"))
+        dwell_seconds = int(payload.get("dwell_time_seconds", 0))
+    except (UnicodeDecodeError, json.JSONDecodeError, AttributeError, TypeError, ValueError):
+        return HttpResponseBadRequest("Invalid view interaction payload")
+
+    if product_id <= 0 or interaction_id <= 0 or dwell_seconds < 0:
+        return HttpResponseBadRequest("Invalid view interaction values")
+
+    dwell_seconds = min(3600, dwell_seconds)
+    session_key = ensure_session_key(request)
+    user = request.user if request.user.is_authenticated else None
+
+    event = ProductInteraction.objects.filter(
+        pk=interaction_id,
+        product_id=product_id,
+        event_type="view",
+        user=user,
+        session_key=session_key,
+        created_at__gte=timezone.now() - timedelta(hours=24),
+    ).first()
+
+    if event is None:
+        return JsonResponse({"ok": True, "recorded": False})
+
+    # Several visibility/pagehide notifications can be sent for one page view.
+    # Store the cumulative visible time, never add duplicate requests together.
+    event.dwell_time_seconds = max(event.dwell_time_seconds, dwell_seconds)
+    event.save(update_fields=["dwell_time_seconds"])
+
+    return JsonResponse({"ok": True, "recorded": True})

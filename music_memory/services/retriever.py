@@ -1,11 +1,13 @@
 import math
 import re
 import unicodedata
+from types import SimpleNamespace
 
 from django.conf import settings
 from django.db.models import F, Q
 from django.utils import timezone
 
+from music.models import Song
 from ..models import MusicSongMemory, MusicKnowledgeChunk, MusicKnowledgeDocument
 from .embeddings import EmbeddingService
 
@@ -103,9 +105,15 @@ def _lexical_score(query, fields):
     normalized_fields = [_normalize_lexical(value) for value in fields if value]
     if not normalized_fields:
         return 0.0
-    full_phrase = any(query_norm in value for value in normalized_fields)
-    matched = sum(1 for token in set(tokens) if any(token in value for value in normalized_fields))
-    return (2.0 if full_phrase else 0.0) + matched / max(len(set(tokens)), 1)
+    field_tokens = [set(value.split()) for value in normalized_fields]
+    phrase_pattern = r"(?<!\w)" + re.escape(query_norm) + r"(?!\w)"
+    full_phrase = any(re.search(phrase_pattern, value) for value in normalized_fields)
+    unique_tokens = set(tokens)
+    matched = sum(
+        1 for token in unique_tokens
+        if any(token in available for available in field_tokens)
+    )
+    return (2.0 if full_phrase else 0.0) + matched / max(len(unique_tokens), 1)
 
 
 def reciprocal_rank_fusion(result_lists, k=60):
@@ -170,6 +178,9 @@ class MusicRetriever:
 
     @staticmethod
     def _bump_chunk_access(ids):
+        # Document-level lexical fallback hits have synthetic string IDs and
+        # are not persisted chunks, so only update real database chunk IDs.
+        ids = [item_id for item_id in ids if isinstance(item_id, int)]
         if ids:
             MusicKnowledgeChunk.objects.filter(pk__in=ids).update(
                 access_count=F("access_count") + 1,
@@ -177,7 +188,10 @@ class MusicRetriever:
             )
 
     @classmethod
-    def search_songs(cls, query_vector, top_k=8, min_score=None, filters=None, query_text=None):
+    def _search_song_memories(
+        cls, query_vector, *, song_status, top_k=8, min_score=None,
+        filters=None, query_text=None, record_access=True,
+    ):
         top_k = cls._top_k(top_k)
         threshold = cls._threshold(
             min_score if min_score is not None else getattr(settings, "MUSIC_MEMORY_MIN_SIMILARITY", 0.20),
@@ -186,9 +200,11 @@ class MusicRetriever:
         filters = filters if isinstance(filters, dict) else {}
         current_model = EmbeddingService.model_name()
         queryset = MusicSongMemory.objects.filter(
-            index_status=MusicSongMemory.IndexStatus.READY,
-            embedding_model=current_model,
-            song__status="published",
+            index_status__in=[
+                MusicSongMemory.IndexStatus.READY,
+                MusicSongMemory.IndexStatus.FAILED,
+            ],
+            song__status=song_status,
         ).select_related("song", "song__album").prefetch_related(
             "song__artists", "song__genres"
         )
@@ -204,7 +220,14 @@ class MusicRetriever:
             top_k,
         )
         candidates = list(queryset.order_by("pk")[:candidate_limit])
-        dense = _rank_dense(query_vector, candidates, threshold)
+        dense_candidates = [
+            memory for memory in candidates
+            if (
+                memory.index_status == MusicSongMemory.IndexStatus.READY
+                and memory.embedding_model == current_model
+            )
+        ]
+        dense = _rank_dense(query_vector, dense_candidates, threshold)
         dense_objects = [memory for _, memory in dense[:max(top_k * 4, 20)]]
 
         lexical_objects = []
@@ -238,8 +261,37 @@ class MusicRetriever:
             results.append((retrieval_score, memory))
             if len(results) >= top_k:
                 break
-        cls._bump_song_access([memory.pk for _, memory in results])
+        if record_access:
+            cls._bump_song_access([memory.pk for _, memory in results])
         return results
+
+    @classmethod
+    def search_songs(cls, query_vector, top_k=8, min_score=None, filters=None, query_text=None):
+        """Public retrieval: only published songs can enter DJ Austin context."""
+        return cls._search_song_memories(
+            query_vector,
+            song_status=Song.Status.PUBLISHED,
+            top_k=top_k,
+            min_score=min_score,
+            filters=filters,
+            query_text=query_text,
+            record_access=True,
+        )
+
+    @classmethod
+    def search_draft_songs_for_admin(
+        cls, query_vector, top_k=8, min_score=None, filters=None, query_text=None,
+    ):
+        """Staff preview only: search indexed drafts without affecting real access metrics."""
+        return cls._search_song_memories(
+            query_vector,
+            song_status=Song.Status.DRAFT,
+            top_k=top_k,
+            min_score=min_score,
+            filters=filters,
+            query_text=query_text,
+            record_access=False,
+        )
 
     @classmethod
     def search_knowledge(cls, query_vector, top_k=5, min_score=None, query_text=None):
@@ -250,7 +302,6 @@ class MusicRetriever:
         current_model = EmbeddingService.model_name()
         queryset = MusicKnowledgeChunk.objects.filter(
             is_embedded=True,
-            embedding_model=current_model,
             document__status=MusicKnowledgeDocument.Status.PUBLISHED,
         ).select_related("document")
         candidate_limit = cls._candidate_limit(
@@ -258,12 +309,17 @@ class MusicRetriever:
             top_k,
         )
         candidates = list(queryset.order_by("pk")[:candidate_limit])
-        dense = _rank_dense(query_vector, candidates, threshold)
+        dense_candidates = [
+            chunk for chunk in candidates
+            if chunk.embedding_model == current_model
+        ]
+        dense = _rank_dense(query_vector, dense_candidates, threshold)
         dense_objects = [chunk for _, chunk in dense[:max(top_k * 4, 20)]]
 
         lexical_objects = []
         if query_text and query_text.strip():
             lexical_ranked = []
+            active_document_ids = {chunk.document_id for chunk in candidates}
             for chunk in candidates:
                 document = chunk.document
                 score = _lexical_score(query_text, [
@@ -272,6 +328,37 @@ class MusicRetriever:
                 ])
                 if score > 0:
                     lexical_ranked.append((score, chunk))
+
+            # A published document may not have chunks yet (for example, its
+            # first embedding attempt failed). Search its current text directly
+            # rather than making the entire knowledge record invisible.
+            fallback_documents = (
+                MusicKnowledgeDocument.objects.filter(
+                    status=MusicKnowledgeDocument.Status.PUBLISHED
+                )
+                .exclude(pk__in=active_document_ids)
+                .order_by("pk")[:candidate_limit]
+            )
+            for document in fallback_documents:
+                document_text = document.get_rag_text()
+                score = _lexical_score(query_text, [
+                    document.title,
+                    document.question,
+                    document.answer,
+                    document.content,
+                    " ".join(document.tags or []),
+                    document_text,
+                ])
+                if score > 0:
+                    lexical_ranked.append((
+                        score,
+                        SimpleNamespace(
+                            pk=f"document:{document.pk}",
+                            document=document,
+                            content=document_text,
+                        ),
+                    ))
+
             lexical_ranked.sort(key=lambda pair: pair[0], reverse=True)
             lexical_objects = [chunk for _, chunk in lexical_ranked[:max(top_k * 4, 20)]]
 

@@ -20,6 +20,15 @@ class MusicScopeGuard:
         "violin", "drums", "instrument", "soundtrack",
     )
 
+    @staticmethod
+    def _contains_music_term(text, term):
+        """Match a music keyword as a complete word or phrase, not a substring."""
+        normalized_term = _normalize(term)
+        if not normalized_term:
+            return False
+        pattern = r"(?<!\w)" + re.escape(normalized_term) + r"(?!\w)"
+        return re.search(pattern, text) is not None
+
     @classmethod
     def classify(cls, query):
         text = _normalize(query)
@@ -45,7 +54,7 @@ class MusicScopeGuard:
                 }
 
         mood_context = MoodContextParser.parse(text)
-        has_music_term = any(_find_term(text, term) >= 0 for term in cls.MUSIC_TERMS)
+        has_music_term = any(cls._contains_music_term(text, term) for term in cls.MUSIC_TERMS)
         has_context = bool(mood_context.get("mood") or mood_context.get("activity"))
         if has_music_term or has_context:
             return {

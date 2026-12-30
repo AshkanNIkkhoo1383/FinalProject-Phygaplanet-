@@ -113,7 +113,7 @@ class MoodContextParser:
         for activity, terms in ACTIVITY_MAP.items():
             for term in sorted(terms, key=len, reverse=True):
                 position = _find_term(normalized, term)
-                if position >= 0:
+                if position >= 0 and not _is_negated(normalized, position, len(_normalize(term))):
                     activity_matches.append((position, activity))
                     break
         if activity_matches:

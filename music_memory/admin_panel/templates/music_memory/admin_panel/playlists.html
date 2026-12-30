@@ -1,0 +1,13 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}پلی‌لیست‌ها{% endblock %}
+{% block page_heading %}پلی‌لیست‌های شنوندگان{% endblock %}
+{% block content %}
+<div class="page-intro"><p>نمای کلی پلی‌لیست‌های ایجادشده توسط کاربران؛ این بخش برای پایش استفاده از محصول است و محتوای پلی‌لیست‌ها را بدون درخواست کاربر تغییر نمی‌دهد.</p></div>
+<form method="get" class="filter-bar music-filter"><input type="search" name="q" value="{{ q }}" placeholder="جست‌وجوی نام پلی‌لیست یا کاربر"><select name="visibility"><option value="">همه پلی‌لیست‌ها</option><option value="public" {% if visibility == 'public' %}selected{% endif %}>عمومی</option><option value="private" {% if visibility == 'private' %}selected{% endif %}>خصوصی</option></select><button class="button button-secondary" type="submit">فیلتر</button></form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>پلی‌لیست</th><th>کاربر</th><th>تعداد قطعه</th><th>دسترسی</th><th>آخرین تغییر</th></tr></thead>
+<tbody>{% for playlist in page_obj %}
+<tr><td><strong>{{ playlist.name }}</strong><span class="table-sub">{{ playlist.description|truncatechars:70|default:'بدون توضیح' }}</span></td><td>{{ playlist.user.username }}</td><td>{{ playlist.song_count }}</td><td>{% if playlist.is_public %}<span class="status-chip status-published">عمومی</span>{% else %}<span class="status-chip">خصوصی</span>{% endif %}</td><td>{{ playlist.updated_at|date:'Y/m/d H:i' }}</td></tr>
+{% empty %}<tr><td colspan="5"><div class="empty-state">پلی‌لیستی برای نمایش وجود ندارد.</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

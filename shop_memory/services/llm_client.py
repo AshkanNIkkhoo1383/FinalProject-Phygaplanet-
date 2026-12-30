@@ -132,6 +132,7 @@ class LLMClient:
             else int(max_output_tokens)
         )
 
+        
         payload = {
             "model": config.model_name,
             "messages": messages,
@@ -140,29 +141,48 @@ class LLMClient:
             "stream": False,
         }
 
+        if config.provider == LLMConfiguration.Provider.OLLAMA:
+            payload["reasoning_effort"] = "none"
+
         # ---------------------------------------------
         # Send HTTP Request
         # ---------------------------------------------
 
         try:
-
             response = requests.post(
                 endpoint,
-                headers=headers,
                 json=payload,
-                timeout=config.timeout_seconds
+                headers=headers,
+                timeout=config.timeout_seconds,
             )
+
 
             response.raise_for_status()
 
             data = response.json()
+            if not isinstance(data, dict):
+                raise LLMClientError(
+                    "LLM returned an unexpected response format."
+                )
 
-            content = (
-                data["choices"][0]["message"]["content"]
-            )
+            choices = data.get("choices")
+            if (
+                not isinstance(choices, list)
+                or not choices
+                or not isinstance(choices[0], dict)
+            ):
+                raise LLMClientError(
+                    "LLM response does not contain a valid choice."
+                )
 
+            message = choices[0].get("message")
+            if not isinstance(message, dict):
+                raise LLMClientError(
+                    "LLM response does not contain a valid message."
+                )
+
+            content = message.get("content")
             if not isinstance(content, str):
-
                 raise LLMClientError(
                     "LLM returned an unexpected response."
                 )
@@ -201,7 +221,7 @@ class LLMClient:
                 f"LLM server returned HTTP {status_code}."
             )
 
-        except (KeyError, IndexError, ValueError):
+        except (KeyError, IndexError, TypeError, ValueError):
 
             raise LLMClientError(
                 "Could not parse the LLM response."

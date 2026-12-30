@@ -1,7 +1,9 @@
 {% extends 'shop_ui/base.html' %}
 {% block title %}{{ product.name }} | PhygaPlanet{% endblock %}
 {% block content %}
-<section class="container detail-page">
+<section class="container detail-page"
+  data-product-view-id="{{ product.id }}"
+  data-view-interaction-id="{{ view_interaction_id|default:'' }}">
   <div class="breadcrumbs"><a href="{% block detail_home_url %}{% url 'shop:home' %}{% endblock %}">خانه</a><span>›</span><a href="{% block detail_shop_url %}{% url 'shop:product_list' %}{% endblock %}">فروشگاه</a><span>›</span><span>{{ product.name }}</span></div>
   <div class="product-detail-layout">
     <div class="detail-gallery">
@@ -19,7 +21,7 @@
       <div class="purchase-row"><div class="quantity-control" data-quantity-control><button type="button" data-quantity-minus aria-label="کم کردن تعداد">−</button><input type="number" min="1" max="{{ product.purchase_limit }}" value="1" data-quantity-value aria-label="تعداد"><button type="button" data-quantity-plus aria-label="زیاد کردن تعداد">+</button></div><button class="button button-primary add-to-cart-large" type="button" data-cart-add data-quantity-source="[data-quantity-value]" data-product-id="{{ product.id }}" data-product-name="{{ product.name|escape }}" data-product-price="{{ product.price }}" data-product-image="{{ product.image_url|default:'' }}" data-product-url="{{ product.detail_url|default:'#' }}">افزودن به سبد خرید <span>＋</span></button></div>
       {% else %}<button class="button button-disabled" type="button" disabled>فعلاً ناموجود</button>{% endif %}
       <div class="detail-perks"><div><span>♧</span><b>بسته‌بندی امن</b><small>مناسب نگهداری و هدیه</small></div><div><span>↗</span><b>پیگیری سفارش</b><small>از فضای شخصی جویی</small></div><div><span>✦</span><b>راهنمای خرید</b><small>با کمک مایک</small></div></div>
-      <div class="detail-mike"><span class="mike-mini">M</span><p><b>هنوز مطمئن نیستی؟</b><br>از مایک درباره این کالا سؤال کن.</p><a href="{% block detail_mike_url %}#{% endblock %}">گفت‌وگو <span>←</span></a></div>
+      <div class="detail-mike"><span class="mike-mini">M</span><p><b>هنوز مطمئن نیستی؟</b><br>از مایک درباره این کالا سؤال کن.</p><a href="{% block detail_mike_url %}{% url 'mike_chat:page' %}{% endblock %}">گفت‌وگو <span>←</span></a></div>
     </div>
   </div>
 </section>

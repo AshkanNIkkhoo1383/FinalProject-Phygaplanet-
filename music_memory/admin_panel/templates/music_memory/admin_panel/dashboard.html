@@ -1,0 +1,99 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}نمای کلی موسیقی{% endblock %}
+{% block page_heading %}نمای کلی موسیقی و حافظه DJ Austin{% endblock %}
+{% block content %}
+<div class="welcome-row music-welcome">
+  <div><span class="pill pill-purple">DJ AUSTIN · MUSIC DISCOVERY</span><h2>مرکز فرماندهی موسیقی 🎧</h2><p>کاتالوگ قطعه‌ها، سلیقه شنوندگان، حافظه معنایی و دانش RAG را از اینجا کنترل کن.</p></div>
+  <div class="welcome-mark">♫</div>
+</div>
+
+<div class="stats-grid">
+  <a class="stat-card lime" href="{% url 'music_memory_admin:songs' %}"><div class="stat-top"><span>قطعه‌های موسیقی</span><span class="stat-icon">♫</span></div><strong>{{ song_count }}</strong><small>{{ published_songs }} منتشرشده · {{ draft_songs }} پیش‌نویس</small></a>
+  <a class="stat-card teal" href="{% url 'music_memory_admin:artists' %}"><div class="stat-top"><span>هنرمندان</span><span class="stat-icon">♟</span></div><strong>{{ artist_count }}</strong><small>پروفایل‌های هنرمندان کاتالوگ</small></a>
+  <a class="stat-card purple" href="{% url 'music_memory_admin:memories' %}"><div class="stat-top"><span>حافظه‌های آماده</span><span class="stat-icon">◈</span></div><strong>{{ ready_memories }}</strong><small>{{ pending_memories }} در انتظار · {{ failed_memories }} ناموفق</small></a>
+  <a class="stat-card pink" href="{% url 'music_memory_admin:knowledge' %}"><div class="stat-top"><span>اسناد دانش موسیقی</span><span class="stat-icon">✦</span></div><strong>{{ knowledge_count }}</strong><small>{{ published_knowledge }} سند منتشرشده · {{ pending_chunks }} قطعه بدون embedding</small></a>
+  <a class="stat-card teal" href="{% url 'music_memory_admin:handoffs' %}"><div class="stat-top"><span>ارجاع‌های منتظر</span><span class="stat-icon">◉</span></div><strong>{{ pending_handoffs }}</strong><small>نیازمند رسیدگی انسانی</small></a>
+</div>
+
+<div class="content-grid two-col">
+  <section class="panel">
+    <div class="panel-heading"><div><span class="section-kicker">INDEXING OPERATIONS</span><h3>عملیات حافظه و RAG</h3></div><span class="status-dot"></span></div>
+    <p class="muted-note">ایندکس‌گذاری فقط روی قطعه‌ها و اسناد منتشرشده انجام می‌شود. بازسازی اجباری embeddingهای موجود را هم دوباره محاسبه می‌کند.</p>
+    <div class="admin-actions">
+      <form method="post" action="{% url 'music_memory_admin:run_indexing' %}">{% csrf_token %}<input type="hidden" name="action" value="songs"><button class="button button-primary" type="submit">ایندکس قطعه‌های منتشرشده</button></form>
+      <form method="post" action="{% url 'music_memory_admin:run_indexing' %}">{% csrf_token %}<input type="hidden" name="action" value="knowledge"><button class="button button-secondary" type="submit">ایندکس اسناد دانش</button></form>
+      <form method="post" action="{% url 'music_memory_admin:run_indexing' %}" class="force-index-form" data-confirm="بازسازی اجباری قطعه‌ها ممکن است زمان‌بر باشد. ادامه می‌دهی؟">{% csrf_token %}<input type="hidden" name="action" value="songs"><input type="hidden" name="force" value="1"><button class="button button-outline" type="submit">بازسازی اجباری قطعه‌ها</button></form>
+      <form method="post" action="{% url 'music_memory_admin:run_indexing' %}" class="force-index-form" data-confirm="بازسازی اجباری embedding اسناد دانش ممکن است زمان‌بر باشد. ادامه می‌دهی؟">{% csrf_token %}<input type="hidden" name="action" value="knowledge"><input type="hidden" name="force" value="1"><button class="button button-outline" type="submit">بازسازی اجباری اسناد RAG</button></form>
+      <form method="post" action="{% url 'music_memory_admin:rebalance' %}" data-confirm="سطح اهمیت حافظه‌های محافظت‌نشده بازتنظیم شود؟">{% csrf_token %}<button class="button button-ghost" type="submit">بازتنظیم سطح اهمیت حافظه‌ها</button></form>
+    </div>
+    <div class="memory-progress">
+      <div class="progress-label"><span>پوشش حافظه آماده نسبت به کل کاتالوگ</span><strong>{{ song_percent }}٪</strong></div>
+      <div class="bar"><i style="width:{{ song_percent }}%"></i></div>
+      <small>{{ ready_memories }} از {{ published_songs }} قطعه منتشرشده دارای حافظه آماده هستند.</small>
+    </div>
+  </section>
+  <section class="panel llm-panel">
+    <div class="panel-heading"><div><span class="section-kicker">SHARED MODEL CONFIGURATION</span><h3>اتصال مدل زبانی DJ Austin</h3></div><span class="status-dot"></span></div>
+    {% if active_llm %}
+      <div class="model-name">{{ active_llm.model_name }}</div>
+      <div class="model-meta"><span class="tag">{{ active_llm.get_provider_display }}</span><span class="tag">دما: {{ active_llm.temperature }}</span></div>
+      <p class="muted-note">{{ active_llm.name }} · سقف خروجی {{ active_llm.max_output_tokens }} توکن</p>
+      <p class="muted-note">پیکربندی LLM بین Mike و DJ Austin مشترک است؛ تغییر این تنظیم روی هر دو دستیار اثر می‌گذارد.</p>
+    {% else %}
+      <div class="empty-state"><strong>مدل فعالی ثبت نشده است.</strong><p>برای DJ Austin یک مدل محلی یا API از تنظیمات مشترک فعال کن.</p></div>
+    {% endif %}
+    <a href="{% url 'shop_memory_admin:llm_configurations' %}" class="button button-secondary">مدیریت تنظیمات مشترک LLM</a>
+  </section>
+</div>
+
+<section class="panel draft-preview-panel">
+  <div class="panel-heading"><div><span class="section-kicker">STAFF-ONLY SANDBOX</span><h3>آزمایشگاه قطعه‌های پیش‌نویس</h3></div><span class="tag">خصوصی · فقط مدیران</span></div>
+  <p class="muted-note">قطعه‌های Draft را جداگانه ایندکس کن و کیفیت جست‌وجو و رتبه‌بندی DJ Austin را در پنل مدیریت بررسی کن. این داده‌ها وارد بازیابی عمومی نمی‌شوند و وضعیت انتشار یا مجوز دانلودشان تغییر نمی‌کند.</p>
+  <div class="catalog-summary">
+    <span class="tag">{{ draft_songs }} قطعه پیش‌نویس</span>
+    <span class="tag">{{ draft_ready_memories }} حافظه آماده آزمایشی</span>
+    <span class="tag">{{ draft_unindexed_memories }} ایندکس‌نشده</span>
+    <span class="tag">{{ draft_failed_memories }} ناموفق</span>
+  </div>
+  <div class="admin-actions">
+    <form method="post" action="{% url 'music_memory_admin:run_indexing' %}" data-confirm="فقط قطعه‌های پیش‌نویس برای پیش‌نمایش مدیریتی ایندکس می‌شوند. هیچ قطعه‌ای منتشر نمی‌شود. ادامه می‌دهی؟">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="draft_songs">
+      <button class="button button-primary" type="submit">ایندکس پیش‌نویس‌ها برای آزمایش</button>
+    </form>
+    <a class="button button-secondary" href="{% url 'music_memory_admin:draft_preview' %}">بازکردن آزمایشگاه جست‌وجو</a>
+  </div>
+</section>
+
+<div class="stats-grid compact-stats">
+  <a class="stat-card purple" href="{% url 'music_memory_admin:profiles' %}"><div class="stat-top"><span>پروفایل‌های سلیقه</span><span class="stat-icon">♡</span></div><strong>{{ profile_count }}</strong><small>ترجیحات اعلام‌شده و آموخته‌شده</small></a>
+  <a class="stat-card teal" href="{% url 'music_memory_admin:interactions' %}"><div class="stat-top"><span>تعامل‌های شنیداری</span><span class="stat-icon">⌁</span></div><strong>{{ interaction_count }}</strong><small>{{ recent_interactions }} تعامل در ۷ روز اخیر</small></a>
+  <a class="stat-card pink" href="{% url 'music_memory_admin:conversations' %}"><div class="stat-top"><span>گفت‌وگوها</span><span class="stat-icon">☷</span></div><strong>{{ conversation_count }}</strong><small>{{ active_conversations }} گفت‌وگوی فعال</small></a>
+  <a class="stat-card lime" href="{% url 'music_memory_admin:profiles' %}"><div class="stat-top"><span>علاقه‌مندی و پلی‌لیست</span><span class="stat-icon">♫</span></div><strong>{{ favorite_count|add:playlist_count }}</strong><small>{{ favorite_count }} علاقه‌مندی · {{ playlist_count }} پلی‌لیست</small></a>
+</div>
+
+<div class="content-grid two-col lower-grid">
+  <section class="panel">
+    <div class="panel-heading"><div><span class="section-kicker">HUMAN REVIEW</span><h3>آخرین ارجاع‌ها</h3></div><a href="{% url 'music_memory_admin:handoffs' %}" class="text-link">صف پشتیبانی</a></div>
+    {% for item in recent_handoffs %}
+      <a class="compact-row" href="{% url 'music_memory_admin:handoff_update' item.pk %}"><div class="compact-icon pink-icon">◉</div><div class="compact-main"><strong>{{ item.user_message|truncatechars:60 }}</strong><small>{{ item.created_at|date:'Y/m/d H:i' }} · {{ item.get_reason_display }}</small></div><span class="status-chip status-{{ item.status }}">{{ item.get_status_display }}</span></a>
+    {% empty %}<div class="empty-state">ارجاع تازه‌ای وجود ندارد.</div>{% endfor %}
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><span class="section-kicker">KNOWLEDGE BASE</span><h3>آخرین اسناد دانش</h3></div><a href="{% url 'music_memory_admin:knowledge' %}" class="text-link">مدیریت دانش</a></div>
+    {% for item in recent_knowledge %}
+      <a class="compact-row" href="{% url 'music_memory_admin:knowledge_edit' item.pk %}"><div class="compact-icon purple-icon">✦</div><div class="compact-main"><strong>{{ item.title }}</strong><small>{{ item.get_knowledge_type_display }} · {{ item.updated_at|date:'Y/m/d' }}</small></div><span class="status-chip status-{{ item.status }}">{{ item.get_status_display }}</span></a>
+    {% empty %}<div class="empty-state">هنوز سند دانشی ثبت نشده است.</div>{% endfor %}
+  </section>
+</div>
+
+<section class="panel lower-grid">
+  <div class="panel-heading"><div><span class="section-kicker">RECENT CATALOG UPDATES</span><h3>آخرین قطعه‌های ثبت‌شده</h3></div><a href="{% url 'music_memory_admin:songs' %}" class="text-link">مشاهده کاتالوگ</a></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>قطعه</th><th>هنرمندان</th><th>وضعیت</th><th>آخرین تغییر</th><th>عملیات</th></tr></thead>
+    <tbody>{% for song in recent_songs %}
+      <tr><td><strong>{{ song.title }}</strong></td><td>{% for artist in song.artists.all %}{{ artist.name }}{% if not forloop.last %}، {% endif %}{% empty %}—{% endfor %}</td><td><span class="status-chip status-{{ song.status }}">{{ song.get_status_display }}</span></td><td>{{ song.updated_at|date:'Y/m/d H:i' }}</td><td><a class="button button-outline button-small" href="{% url 'music_memory_admin:song_edit' song.pk %}">ویرایش</a></td></tr>
+    {% empty %}<tr><td colspan="5"><div class="empty-state">قطعه‌ای ثبت نشده است.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

@@ -79,3 +79,23 @@ input:focus, select:focus, textarea:focus { border-color: $toon-purple; box-shad
 .preview-list small { color: $muted-text; display: block; font-size: 10px; }
 .preview-list strong { display: block; }
 .preview-meta { display: flex; gap: 10px; flex-wrap: wrap; color: $muted-text; font-size: 11px; }
+
+
+// Admin form additions
+.checkbox-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 700;
+  input[type='checkbox'] {
+    width: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    accent-color: var(--lime);
+    cursor: pointer;
+  }
+}
+.form-field input[type='number'] { direction: ltr; text-align: right; }
+button:disabled, .button:disabled { opacity: .55; cursor: not-allowed; transform: none; }

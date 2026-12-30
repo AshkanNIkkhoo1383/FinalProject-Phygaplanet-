@@ -2,6 +2,8 @@ from django.conf import settings
 from django.db.models import F
 from django.utils import timezone
 
+from music.models import Song
+
 from ..models import MusicKnowledgeDocument, MusicSongMemory
 from .indexing import MusicIndexingService
 
@@ -18,14 +20,36 @@ class MusicMemoryManager:
         return MusicIndexingService.index_published_songs(force=force, batch_size=batch_size)
 
     @staticmethod
+    def index_draft_songs_for_preview(force=False, batch_size=None):
+        """Create embeddings for draft songs used only by the staff preview."""
+        return MusicIndexingService.index_draft_songs_for_preview(
+            force=force, batch_size=batch_size
+        )
+
+    @staticmethod
     def index_published_knowledge(force=False):
         results = []
         documents = MusicKnowledgeDocument.objects.filter(
             status=MusicKnowledgeDocument.Status.PUBLISHED
         ).order_by("pk")
         for document in documents.iterator(chunk_size=100):
-            chunks = MusicIndexingService.index_knowledge_document(document, force=force)
-            results.append({"document_id": document.pk, "chunks": len(chunks)})
+            try:
+                chunks = MusicIndexingService.index_knowledge_document(
+                    document, force=force
+                )
+                results.append({
+                    "document_id": document.pk,
+                    "chunks": len(chunks),
+                    "failed": False,
+                    "error": "",
+                })
+            except Exception as exc:
+                results.append({
+                    "document_id": document.pk,
+                    "chunks": 0,
+                    "failed": True,
+                    "error": f"{type(exc).__name__}: {exc}",
+                })
         return results
 
     @staticmethod
@@ -33,6 +57,7 @@ class MusicMemoryManager:
         """Assign lightweight frequency tiers; never deletes Song records."""
         memories = list(
             MusicSongMemory.objects.filter(
+                song__status=Song.Status.PUBLISHED,
                 index_status=MusicSongMemory.IndexStatus.READY,
                 is_protected=False,
             ).order_by("-access_count", "-last_accessed_at", "pk")

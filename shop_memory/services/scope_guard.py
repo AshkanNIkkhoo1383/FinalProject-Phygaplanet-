@@ -69,6 +69,67 @@ Do not answer the user's actual question.
 Only classify it.
 """
 
+    SHOP_PRODUCT_TERMS = (
+        "ماگ", "لیوان", "فنجان",
+        "تی شرت", "تی‌شرت", "تیشرت",
+        "هودی", "پوستر", "آلبوم",
+        "سی دی", "سی‌دی", "وینیل",
+        "صفحه موسیقی", "جاکلیدی",
+        "استیکر", "اکسسوری",
+        "محصول یادگاری", "کالای یادگاری",
+        "mug", "t-shirt", "tshirt",
+        "hoodie", "poster", "album",
+        "vinyl", "keychain", "sticker",
+    )
+
+    GENERIC_PRODUCT_TERMS = (
+        "کالا", "محصول", "جنس",
+        "product", "item",
+    )
+
+    SHOP_INTENT_TERMS = (
+        "قیمت", "قیمتش", "چنده", "هزینه", "موجودی",
+        "دارین", "دارید", "چی دارین", "می فروشید",
+        "فروش", "قابل خرید", "معرفی محصول",
+        "پیشنهاد محصول", "خرید", "بخرم", "سفارش",
+        "ثبت سفارش", "دنبال خرید", "هدیه", "ارزان",
+        "ارزون", "مقایسه قیمت", "مقایسه محصول",
+        "ارسال", "روش ارسال", "buy", "purchase",
+        "price", "cost", "in stock", "for sale",
+        "merch", "merchandise", "shopping", "shipping",
+        "order",
+    )
+
+    @staticmethod
+    def _normalize_text(value):
+        value = value.casefold()
+        value = value.replace("ي", "ی").replace("ك", "ک")
+        value = value.replace("\u200c", " ")
+        value = re.sub(r"[^\w\s]", " ", value)
+        return re.sub(r"\s+", " ", value).strip()
+
+    @classmethod
+    def _is_obvious_shop_request(cls, message):
+        text = cls._normalize_text(message)
+        padded_text = f" {text} "
+
+        product_terms = (
+            cls.SHOP_PRODUCT_TERMS + cls.GENERIC_PRODUCT_TERMS
+        )
+        has_product = any(
+            f" {cls._normalize_text(term)} " in padded_text
+            for term in product_terms
+        )
+        has_shopping_intent = any(
+            cls._normalize_text(term) in text
+            for term in cls.SHOP_INTENT_TERMS
+        )
+
+        # A word such as "album" can refer to music discovery or a physical
+        # product. Only short-circuit the LLM classifier when both a product
+        # and a clear shopping intent are present.
+        return has_product and has_shopping_intent
+
     @classmethod
     def classify(cls, user_message):
 
@@ -83,7 +144,11 @@ Only classify it.
             raise ValueError(
                 "User message cannot be empty."
             )
-
+        if cls._is_obvious_shop_request(user_message):
+            return {
+                "decision": "in_scope",
+                "reason": "Recognized a shop product or shopping request."
+            }
         messages = [
             {
                 "role": "system",

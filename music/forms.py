@@ -1,3 +1,4 @@
+import re
 import unicodedata
 
 from django import forms
@@ -18,7 +19,7 @@ def _normalise_tag(value):
 def _parse_tag_list(value, field_label):
     result = []
     seen = set()
-    for raw_item in (value or "").split(","):
+    for raw_item in re.split(r"[,،，]", value or ""):
         item = _normalise_tag(raw_item)
         if not item:
             continue

@@ -47,6 +47,9 @@ def chat_message(request):
     except (UnicodeDecodeError, json.JSONDecodeError):
         return JsonResponse({"error": "درخواست ارسالی معتبر نیست."}, status=400)
 
+    if not isinstance(payload, dict):
+        return JsonResponse({"error": "درخواست ارسالی باید یک شیء معتبر باشد."}, status=400)
+
     form = ChatMessageForm(payload)
     if not form.is_valid():
         return JsonResponse({"error": form.errors.get_json_data()}, status=400)
@@ -98,6 +101,7 @@ def chat_message(request):
         answer,
         metadata={
             "status": result.get("status"),
+            "retrieval_mode": result.get("retrieval_mode"),
             "song_ids": result.get("song_ids", []),
             "handoff_id": result.get("handoff_id"),
         },
@@ -124,7 +128,16 @@ def conversation_messages(request, public_id):
         conversation = _conversation_for_request(request, public_id=public_id)
     except ConversationAccessError as exc:
         raise Http404 from exc
-    messages = list(conversation.messages.values("role", "content", "created_at"))
+    try:
+        limit = int(request.GET.get("limit", 100))
+    except (TypeError, ValueError):
+        limit = 100
+    limit = max(1, min(limit, 100))
+    messages = list(
+        conversation.messages.order_by("-created_at", "-id")
+        .values("role", "content", "created_at")[:limit]
+    )
+    messages.reverse()
     return JsonResponse({
         "conversation_id": str(conversation.public_id),
         "messages": [

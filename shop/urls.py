@@ -12,4 +12,5 @@ urlpatterns = [
     path("cart/", views.cart_view, name="cart"),
     path("checkout/", views.checkout_view, name="checkout"),
     path("interactions/cart/", views.track_cart_interaction, name="track_cart"),
+    path("interactions/view-dwell/", views.track_view_dwell, name="track_view_dwell"),
 ]

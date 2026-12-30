@@ -1,11 +1,26 @@
 from dataclasses import dataclass
+from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
+
+from music.models import Artist, Genre, Song
+from music.models_extra import MusicInteraction
+from ..models import (
+    MusicSongMemory, MusicKnowledgeDocument, MusicKnowledgeChunk,
+    MusicHumanHandoffRequest,
+)
+from .dj_austin import DJAustinRAG
+from .embeddings import EmbeddingService
+from .exceptions import EmbeddingServiceError
+from .recommendation import MusicRecommendationService
+from .memory_manager import MusicMemoryManager
 
 from .document_builder import normalize_text, text_hash
 from .indexing import MusicIndexingService
 from .mood_parser import MoodContextParser
-from .retriever import cosine_similarity, reciprocal_rank_fusion, _lexical_score
+from .retriever import (
+    cosine_similarity, reciprocal_rank_fusion, _lexical_score, MusicRetriever,
+)
 from .scope_guard import MusicScopeGuard
 
 
@@ -43,6 +58,9 @@ class MusicServiceUtilityTests(SimpleTestCase):
         partial = _lexical_score("pink floyd", ["Pink artist, Floyd era"])
         self.assertGreater(exact, partial)
 
+    def test_lexical_score_does_not_match_inside_another_word(self):
+        self.assertEqual(_lexical_score("art", ["artist biography"]), 0.0)
+
     def test_split_text_validates_overlap(self):
         with self.assertRaises(ValueError):
             MusicIndexingService.split_text("some text", chunk_size=100, overlap=100)
@@ -57,12 +75,20 @@ class MusicServiceUtilityTests(SimpleTestCase):
         parsed = MoodContextParser.parse("موسیقی غمگین نمی‌خوام")
         self.assertIsNone(parsed["mood"])
 
+    def test_mood_parser_does_not_assign_negated_activity(self):
+        parsed = MoodContextParser.parse("برای ورزش موسیقی نمی‌خوام")
+        self.assertIsNone(parsed["activity"])
+
     def test_generic_night_does_not_become_commute(self):
         parsed = MoodContextParser.parse("امشب بیرون می‌روم")
         self.assertIsNone(parsed["activity"])
 
     def test_scope_guard_accepts_music_description(self):
         result = MusicScopeGuard.classify("یه آهنگ با پیانو و ویولن معرفی کن")
+        self.assertEqual(result["decision"], "in_scope")
+
+    def test_scope_guard_accepts_standalone_instrument_keyword(self):
+        result = MusicScopeGuard.classify("یه قطعه با ساز سنتور معرفی کن")
         self.assertEqual(result["decision"], "in_scope")
 
     def test_scope_guard_routes_copyright_to_human(self):
@@ -73,3 +99,345 @@ class MusicServiceUtilityTests(SimpleTestCase):
     def test_scope_guard_rejects_unrelated_question(self):
         result = MusicScopeGuard.classify("چطور یک سرور DNS بسازم؟")
         self.assertEqual(result["decision"], "out_of_scope")
+
+
+
+class MusicMemoryDatabaseTestMixin:
+    def create_song(self, title, genre_name="Rock"):
+        artist, _ = Artist.objects.get_or_create(name="Memory Test Artist")
+        genre, _ = Genre.objects.get_or_create(name=genre_name)
+        song = Song.objects.create(
+            title=title,
+            audio_file="music/audio/memory-test.mp3",
+            status=Song.Status.PUBLISHED,
+        )
+        song.artists.add(artist)
+        song.genres.add(genre)
+        return song
+
+
+class MusicKnowledgeManagerFailureTests(TestCase):
+    def test_one_failed_document_does_not_stop_later_documents(self):
+        first = MusicKnowledgeDocument.objects.create(
+            title="First guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="First guide content.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+        second = MusicKnowledgeDocument.objects.create(
+            title="Second guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Second guide content.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+
+        with patch.object(
+            MusicIndexingService,
+            "index_knowledge_document",
+            side_effect=[RuntimeError("temporary embedding failure"), []],
+        ) as index_document:
+            results = MusicMemoryManager.index_published_knowledge()
+
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["document_id"], first.pk)
+        self.assertTrue(results[0]["failed"])
+        self.assertIn("temporary embedding failure", results[0]["error"])
+        self.assertEqual(results[1]["document_id"], second.pk)
+        self.assertFalse(results[1]["failed"])
+        self.assertEqual(index_document.call_count, 2)
+
+
+class MusicKnowledgeDocumentFreshnessTests(TestCase):
+    def test_editing_published_document_disables_stale_chunks(self):
+        document = MusicKnowledgeDocument.objects.create(
+            title="Old ambient guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Old text about ambient music.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+        old_chunk = MusicKnowledgeChunk.objects.create(
+            document=document,
+            chunk_index=0,
+            content="Old text about ambient music.",
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=EmbeddingService.model_name(),
+            is_embedded=True,
+        )
+
+        document.title = "Updated electronic guide"
+        document.content = "New text about electronic soundscapes."
+        document.save(update_fields=["title", "content", "updated_at"])
+
+        old_chunk.refresh_from_db()
+        self.assertFalse(old_chunk.is_embedded)
+
+        results = MusicRetriever.search_knowledge(
+            [], top_k=5, query_text="electronic soundscapes"
+        )
+        self.assertTrue(results)
+        self.assertEqual(results[0][1].document.pk, document.pk)
+        self.assertIn("electronic soundscapes", results[0][1].content.lower())
+
+
+class MusicKnowledgeReindexFallbackTests(TestCase):
+    def test_unchanged_chunks_remain_available_for_lexical_search_if_reembedding_fails(self):
+        document = MusicKnowledgeDocument.objects.create(
+            title="Ambient electronic music guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Ambient electronic music uses atmosphere and texture.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+        parts = MusicIndexingService.split_text(document.get_rag_text())
+        old_chunks = [
+            MusicKnowledgeChunk(
+                document=document,
+                chunk_index=index,
+                content=part,
+                embedding=[0.1, 0.2, 0.3],
+                embedding_model=f"{EmbeddingService.model_name()}-previous",
+                is_embedded=True,
+            )
+            for index, part in enumerate(parts)
+        ]
+        MusicKnowledgeChunk.objects.bulk_create(old_chunks)
+
+        with patch.object(
+            EmbeddingService,
+            "encode_documents",
+            side_effect=EmbeddingServiceError("embedding service unavailable"),
+        ):
+            with self.assertRaises(EmbeddingServiceError):
+                MusicIndexingService.index_knowledge_document(document)
+
+        self.assertTrue(
+            MusicKnowledgeChunk.objects.filter(
+                document=document,
+                is_embedded=True,
+            ).exists()
+        )
+        results = MusicRetriever.search_knowledge(
+            [], top_k=5, query_text="ambient electronic music"
+        )
+        self.assertTrue(results)
+
+
+class MusicSongIndexBatchFailureTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_failed_song_batch_does_not_stop_later_batches(self):
+        failed_song = self.create_song("Song With Temporary Embedding Failure")
+        successful_song = self.create_song("Song Indexed After Failure")
+
+        with patch.object(
+            EmbeddingService,
+            "encode_documents",
+            side_effect=[
+                EmbeddingServiceError("temporary model failure"),
+                [[0.1, 0.2, 0.3]],
+            ],
+        ):
+            result = MusicIndexingService.index_published_songs(batch_size=1)
+
+        self.assertEqual(result["failed"], 1)
+        self.assertEqual(result["indexed"], 1)
+        self.assertEqual(result["failed_song_ids"], [failed_song.pk])
+        failed_memory = MusicSongMemory.objects.get(song=failed_song)
+        successful_memory = MusicSongMemory.objects.get(song=successful_song)
+        self.assertEqual(
+            failed_memory.index_status, MusicSongMemory.IndexStatus.FAILED
+        )
+        self.assertIn(failed_song.title, failed_memory.searchable_text)
+        self.assertEqual(
+            successful_memory.index_status, MusicSongMemory.IndexStatus.READY
+        )
+        fallback_hits = MusicRetriever.search_songs(
+            [], top_k=5, query_text="Song With Temporary Embedding Failure"
+        )
+        self.assertIn(
+            failed_song.pk,
+            [memory.song_id for _score, memory in fallback_hits],
+        )
+
+
+class MusicRetrieverFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_published_knowledge_without_chunks_is_lexically_searchable(self):
+        document = MusicKnowledgeDocument.objects.create(
+            title="Ambient electronic music guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Ambient electronic music uses atmosphere and texture.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+
+        results = MusicRetriever.search_knowledge(
+            [], top_k=5, query_text="ambient electronic music"
+        )
+
+        self.assertTrue(results)
+        self.assertEqual(results[0][1].document.pk, document.pk)
+        self.assertIn("Ambient electronic music", results[0][1].content)
+
+    def test_song_lexical_search_works_when_embedding_model_is_different(self):
+        song = self.create_song("Pink Floyd - The Wall")
+        MusicSongMemory.objects.create(
+            song=song,
+            searchable_text="Title: Pink Floyd - The Wall",
+            keywords=["Pink Floyd", "The Wall"],
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=f"{EmbeddingService.model_name()}-previous",
+            index_status=MusicSongMemory.IndexStatus.READY,
+        )
+
+        results = MusicRetriever.search_songs([], top_k=5, query_text="Pink Floyd")
+
+        self.assertEqual([memory.song_id for _score, memory in results], [song.pk])
+
+    def test_knowledge_lexical_search_works_when_embedding_model_is_different(self):
+        document = MusicKnowledgeDocument.objects.create(
+            title="Ambient electronic music guide",
+            knowledge_type=MusicKnowledgeDocument.KnowledgeType.GENRE_GUIDE,
+            content="Ambient electronic music uses atmosphere and texture.",
+            status=MusicKnowledgeDocument.Status.PUBLISHED,
+        )
+        chunk = MusicKnowledgeChunk.objects.create(
+            document=document,
+            chunk_index=0,
+            content="Ambient electronic music uses atmosphere and texture.",
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=f"{EmbeddingService.model_name()}-previous",
+            is_embedded=True,
+        )
+
+        results = MusicRetriever.search_knowledge(
+            [], top_k=5, query_text="ambient electronic music"
+        )
+
+        self.assertEqual([item.pk for _score, item in results], [chunk.pk])
+
+
+class MusicGuestPersonalizationTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_guest_listening_history_personalizes_recommendations_by_session(self):
+        seed = self.create_song("Guest Rock Seed", genre_name="Rock")
+        rock_candidate = self.create_song("Guest Rock Candidate", genre_name="Rock")
+        jazz_candidate = self.create_song("Guest Jazz Candidate", genre_name="Jazz")
+        MusicInteraction.objects.create(
+            user=None,
+            song=seed,
+            event=MusicInteraction.Event.PLAY,
+            session_key="guest-session-a",
+            listened_seconds=90,
+        )
+
+        self.assertTrue(
+            MusicRecommendationService.has_personalization_signal(
+                user=None, session_key="guest-session-a"
+            )
+        )
+        self.assertFalse(
+            MusicRecommendationService.has_personalization_signal(
+                user=None, session_key="guest-session-b"
+            )
+        )
+
+        results = MusicRecommendationService.recommend(
+            user=None,
+            session_key="guest-session-a",
+            limit=3,
+            exclude_ids=[seed.pk],
+        )
+
+        self.assertGreaterEqual(len(results), 2)
+        self.assertEqual(results[0]["song"].pk, rock_candidate.pk)
+        self.assertNotEqual(results[0]["song"].pk, jazz_candidate.pk)
+        self.assertEqual(results[0]["match_score"], 100)
+
+
+class DJAustinFallbackTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_lexical_retrieval_continues_when_query_embedding_fails(self):
+        song = self.create_song("Pink Floyd - The Wall")
+        MusicSongMemory.objects.create(
+            song=song,
+            searchable_text="Title: Pink Floyd - The Wall",
+            keywords=["Pink Floyd", "The Wall"],
+            embedding=[0.1, 0.2, 0.3],
+            embedding_model=EmbeddingService.model_name(),
+            index_status=MusicSongMemory.IndexStatus.READY,
+        )
+
+        with (
+            patch.object(
+                EmbeddingService,
+                "encode_query",
+                side_effect=EmbeddingServiceError("embedding service unavailable"),
+            ),
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat",
+                  return_value="این آهنگ در فهرست موسیقی پیدا شد."),
+        ):
+            result = DJAustinRAG.answer(
+                query="یه آهنگ از Pink Floyd معرفی کن",
+                user=None,
+                history=[],
+                session_key="guest-fallback-session",
+            )
+
+        self.assertEqual(result["status"], "degraded")
+        self.assertEqual(result["retrieval_mode"], "lexical_fallback")
+        self.assertIn(song.pk, result["song_ids"])
+
+
+
+
+class DJGuestPersonalizationIntegrationTests(MusicMemoryDatabaseTestMixin, TestCase):
+    def test_dj_austin_uses_guest_listening_history_without_profile_or_mood(self):
+        seed = self.create_song("Guest History Seed", genre_name="Rock")
+        matching = self.create_song("Guest History Match", genre_name="Rock")
+        self.create_song("Guest History Mismatch", genre_name="Jazz")
+        session_key = "dj-guest-history-session"
+        MusicInteraction.objects.create(
+            user=None,
+            song=seed,
+            event=MusicInteraction.Event.PLAY,
+            session_key=session_key,
+            listened_seconds=90,
+        )
+
+        with (
+            patch.object(EmbeddingService, "encode_query", return_value=[0.1, 0.2]),
+            patch.object(MusicRetriever, "search_songs", return_value=[]),
+            patch.object(MusicRetriever, "search_knowledge", return_value=[]),
+            patch("music_memory.services.dj_austin.MusicLLMClient.chat",
+                  return_value="چند آهنگ متناسب با سابقه شنیدنت پیدا کردم."),
+        ):
+            result = DJAustinRAG.answer(
+                query="یه آهنگ پیشنهاد بده",
+                user=None,
+                history=[],
+                session_key=session_key,
+            )
+
+        self.assertEqual(result["status"], "ok")
+        self.assertIn(matching.pk, result["song_ids"])
+        matching_result = next(
+            item for item in result["recommendations"]
+            if item["song_id"] == matching.pk
+        )
+        self.assertEqual(matching_result["match_score"], 100)
+
+
+
+class DJAustinHandoffIntegrationTests(TestCase):
+    def test_copyright_question_creates_a_rights_handoff_without_calling_llm(self):
+        with patch("music_memory.services.dj_austin.MusicLLMClient.chat") as llm_chat:
+            result = DJAustinRAG.answer(
+                query="درباره حق نشر این آهنگ سؤال دارم",
+                user=None,
+                history=[],
+                session_key="copyright-handoff-session",
+            )
+
+        self.assertEqual(result["status"], "human_handoff")
+        self.assertTrue(result["handoff_id"])
+        handoff = MusicHumanHandoffRequest.objects.get(
+            reference_id=result["handoff_id"]
+        )
+        self.assertEqual(handoff.reason, MusicHumanHandoffRequest.Reason.RIGHTS)
+        self.assertEqual(handoff.status, MusicHumanHandoffRequest.Status.PENDING)
+        self.assertEqual(handoff.session_key, "copyright-handoff-session")
+        llm_chat.assert_not_called()

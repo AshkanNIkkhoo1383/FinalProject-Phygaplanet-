@@ -1,4 +1,7 @@
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+
+from music_memory.models import MusicConversation, MusicMessage
 from music_memory.services.mood_parser import MoodContextParser
 from music_memory.services.retriever import cosine_similarity
 from music_memory.services.indexing import MusicIndexingService
@@ -29,3 +32,52 @@ class ChunkingTests(SimpleTestCase):
         chunks = MusicIndexingService.split_text("word " * 400, chunk_size=100, overlap=20)
         self.assertGreater(len(chunks), 1)
         self.assertTrue(all(chunks))
+
+
+
+class MusicConversationAPITests(TestCase):
+    def setUp(self):
+        self.client.get(reverse("music_memory:chat"))
+        self.conversation = MusicConversation.objects.get()
+
+    def test_conversation_messages_returns_only_the_latest_hundred(self):
+        for index in range(120):
+            MusicMessage.objects.create(
+                conversation=self.conversation,
+                role=MusicMessage.Role.USER,
+                content=f"Message {index}",
+            )
+
+        response = self.client.get(
+            reverse(
+                "music_memory:conversation_messages",
+                kwargs={"public_id": self.conversation.public_id},
+            ),
+            {"limit": 500},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        messages = response.json()["messages"]
+        self.assertEqual(len(messages), 100)
+        self.assertEqual(messages[0]["content"], "Message 20")
+        self.assertEqual(messages[-1]["content"], "Message 119")
+
+    def test_guest_cannot_read_another_session_conversation(self):
+        other_client = self.client_class()
+        response = other_client.get(
+            reverse(
+                "music_memory:conversation_messages",
+                kwargs={"public_id": self.conversation.public_id},
+            )
+        )
+        self.assertEqual(response.status_code, 404)
+
+
+    def test_chat_api_rejects_non_object_json_payload(self):
+        response = self.client.post(
+            reverse("music_memory:chat_message"),
+            data="[]",
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())

@@ -1,0 +1,13 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}حافظه قطعه‌ها{% endblock %}
+{% block page_heading %}حافظه معنایی قطعه‌ها{% endblock %}
+{% block content %}
+<div class="page-intro intro-with-action"><p>وضعیت embedding، سطح اهمیت، تعداد دسترسی و محافظت از حافظه‌های تولیدشده برای قطعه‌ها.</p><form method="post" action="{% url 'music_memory_admin:rebalance' %}" data-confirm="سطح اهمیت حافظه‌های محافظت‌نشده بازتنظیم شود؟">{% csrf_token %}<button class="button button-outline" type="submit">بازتنظیم سطح اهمیت</button></form></div>
+<form method="get" class="filter-bar music-filter"><input type="search" name="q" value="{{ q }}" placeholder="جست‌وجوی قطعه یا متن حافظه"><select name="status"><option value="">همه وضعیت‌های ایندکس</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><select name="level"><option value="">همه سطوح اهمیت</option>{% for value,label in level_choices %}<option value="{{ value }}" {% if level == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button button-secondary" type="submit">فیلتر</button></form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>قطعه</th><th>وضعیت</th><th>سطح اهمیت</th><th>امتیاز</th><th>دسترسی</th><th>آخرین ایندکس</th><th>حفاظت</th></tr></thead>
+<tbody>{% for memory in page_obj %}
+<tr><td><strong>{{ memory.song.title }}</strong><span class="table-sub">{{ memory.song.slug }}</span></td><td><span class="status-chip status-{{ memory.index_status }}">{{ memory.get_index_status_display }}</span></td><td>{{ memory.get_memory_level_display }}</td><td><strong>{{ memory.importance_score }}</strong></td><td>{{ memory.access_count }}</td><td>{{ memory.indexed_at|date:'Y/m/d H:i'|default:'—' }}</td><td>{% if memory.is_protected %}<span class="pill pill-lime">محافظت‌شده</span>{% else %}<span class="pill pill-muted">آزاد</span>{% endif %} <a class="button button-outline button-small" href="{% url 'music_memory_admin:memory_edit' memory.pk %}">تنظیم</a></td></tr>
+{% empty %}<tr><td colspan="7"><div class="empty-state">حافظه‌ای برای نمایش وجود ندارد. از نمای کلی، قطعه‌های منتشرشده را ایندکس کن.</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

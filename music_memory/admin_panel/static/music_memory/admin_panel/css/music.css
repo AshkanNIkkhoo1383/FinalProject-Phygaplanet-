@@ -1,0 +1,78 @@
+:root{--music-accent:#8750d8;--music-ink:#17131f;--music-soft:#f5f0fa}
+.music-admin-mini{display:flex;align-items:center;gap:10px;background:rgba(135,80,216,.16);border:1px solid rgba(135,80,216,.3);padding:11px;border-radius:13px;color:white}
+.music-admin-mini strong,.music-admin-mini small{display:block}.music-admin-mini small{color:#c8bfd1;font-size:10px}
+.music-note{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#8750d8;color:white;font-size:19px}
+.music-welcome{background:linear-gradient(115deg,#17131f,#302047 62%,#21162e)}
+.music-welcome .welcome-mark{color:#d3b5ff}
+.admin-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:16px}.admin-actions form{margin:0}
+.admin-actions .button{border-radius:11px}.force-index-form .button{border-color:#d6c6e8}
+.memory-progress{margin-top:22px;padding-top:16px;border-top:1px solid #eee6f2}
+.progress-label{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin-bottom:8px}.progress-label strong{color:#6335ae}
+.memory-progress .bar{height:10px;background:#eee8f5}.memory-progress .bar i{background:linear-gradient(90deg,#25b9b1,#8750d8)}
+.memory-progress small{display:block;color:#756d7c;font-size:11px;margin-top:7px}
+.compact-stats{margin-top:16px}
+.music-filter input{flex:1 1 270px}.music-filter select{flex:0 1 210px}
+.table-actions{white-space:nowrap}.table-actions form{display:inline-block;margin:0}
+.danger-button{color:#b4235d;border-color:#f0c5d5}
+.form-panel{max-width:1080px}.field-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 18px}
+.form-field{display:grid;gap:6px;margin-bottom:14px;min-width:0}.form-field label{font-weight:800;font-size:12px;color:#40374a}
+.form-field .form-control{width:100%;min-height:43px}.form-field select[multiple]{min-height:130px}
+.form-field input[type=file]{padding:7px;background:#fff}.form-field .form-check-input{width:18px;min-height:18px;accent-color:#8750d8}
+.field-wide{grid-column:1/-1}.help-text{color:#80768a;font-size:11px}.field-errors,.form-errors{color:#b4235d;font-size:11px}
+.form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:18px;padding-top:17px;border-top:1px solid #eee6f2}
+.pagination-wrap{display:flex;justify-content:center;align-items:center;gap:14px;margin:18px 0;color:#756d7c;font-size:12px}
+.memory-meta-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:15px}
+.memory-meta-grid>div,.conversation-meta>div{background:#faf7fc;border:1px solid #eee5f5;border-radius:12px;padding:12px}
+.memory-meta-grid small,.conversation-meta small{display:block;color:#80768a;font-size:10px}
+.memory-meta-grid strong,.conversation-meta strong{display:block;margin-top:4px;overflow-wrap:anywhere}
+.handoff-message{padding:16px;border-radius:13px;background:#fbf6ff;border:1px solid #eadcf7;margin-bottom:18px}
+.handoff-message p{font-size:14px;font-weight:700;white-space:pre-wrap}.handoff-message small{color:#80768a}
+.conversation-layout{align-items:start}.transcript{display:grid;gap:12px;max-height:70vh;overflow:auto;padding:3px}
+.transcript-message{border:1px solid #eee5f5;border-radius:14px;padding:12px 14px;background:#fbf9fd}
+.transcript-user{background:#f1e9fa;border-color:#dfccef}.transcript-meta{font-size:10px;font-weight:900;color:#7650a8}
+.transcript-message p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;margin:7px 0}
+.transcript-message small{color:#80768a;font-size:10px}
+.conversation-meta{display:grid;gap:8px;margin:15px 0}.breakable{overflow-wrap:anywhere}
+.status-form{border-top:1px solid #eee6f2;padding-top:15px}.full-button{width:100%;margin-top:10px}
+@media(max-width:980px){.field-grid{grid-template-columns:1fr}.memory-meta-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){.admin-actions{display:grid}.admin-actions form,.admin-actions .button{width:100%}.memory-meta-grid{grid-template-columns:1fr 1fr}.music-filter select{flex:1 1 130px}}
+
+
+/* Dedicated DJ Austin admin panel refinements */
+.catalog-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.catalog-summary .tag{font-size:10px}
+.row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.row-actions form{margin:0}
+.cover-thumb{width:42px;height:42px;object-fit:cover;border-radius:9px;background:#f1edf5;border:1px solid #e8dfef}
+.list-search{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.list-search input{flex:1 1 250px}
+.form-note{padding:12px 14px;border:1px solid #e7d8f5;border-radius:12px;background:#fbf7ff;color:#62536e;font-size:12px;margin-bottom:16px}
+.form-note strong{color:#6335ae}
+.admin-actions .button{min-height:42px}
+.admin-actions .button-secondary{background:#b8e33f}
+.admin-actions .button-outline{background:#fff}
+.stat-card a,.stat-card{transition:transform .16s ease,box-shadow .16s ease}
+a.stat-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(23,19,31,.1)}
+.status-chip{white-space:nowrap}
+.table-wrap table{min-width:920px}
+.table-actions .button{white-space:nowrap}
+.music-welcome:after{content:"♫";position:absolute;left:8%;top:-22px;font-size:170px;opacity:.07;pointer-events:none}
+.music-welcome>*{position:relative;z-index:1}
+.transcript-message{overflow-wrap:anywhere}
+.form-field input[type=file]{max-width:100%}
+.help-text{line-height:1.8}
+@media(max-width:760px){
+  .music-filter input,.music-filter select{flex:1 1 100%}
+  .table-actions .row-actions{min-width:145px}
+  .music-admin-mini{margin-top:12px}
+}
+
+
+/* Staff-only draft catalogue preview */
+.draft-preview-panel{margin:18px 0}
+.draft-preview-results{display:grid;gap:12px;margin-top:16px}
+.draft-preview-result{border:1px solid #e8dfef;border-radius:14px;padding:15px;background:#fff}
+.draft-preview-result-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.draft-preview-result-heading strong{font-size:15px;color:#271d32}
+.draft-preview-result p{font-size:12px;line-height:1.9;color:#62586c;margin:10px 0}
+.draft-preview-result .catalog-summary{margin:10px 0}

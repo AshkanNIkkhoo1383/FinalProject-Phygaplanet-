@@ -95,6 +95,32 @@ class MusicKnowledgeDocument(models.Model):
             models.Index(fields=["status", "knowledge_type"], name="mm_knowledge_status_type_idx"),
         ]
 
+    def save(self, *args, **kwargs):
+        indexed_fields = {
+            "title", "knowledge_type", "question", "answer",
+            "content", "tags", "source",
+        }
+        update_fields = kwargs.get("update_fields")
+        fields_to_check = (
+            indexed_fields if update_fields is None
+            else indexed_fields.intersection(update_fields)
+        )
+        previous = None
+        if self.pk and fields_to_check:
+            previous = type(self).objects.filter(pk=self.pk).values(
+                *fields_to_check
+            ).first()
+
+        super().save(*args, **kwargs)
+
+        if previous and any(
+            previous[field] != getattr(self, field)
+            for field in fields_to_check
+        ):
+            # Do not let the retriever serve chunks from an older revision.
+            # Current document text remains available to lexical fallback.
+            self.chunks.filter(is_embedded=True).update(is_embedded=False)
+
     def get_rag_text(self):
         parts = [
             f"Title: {self.title}",

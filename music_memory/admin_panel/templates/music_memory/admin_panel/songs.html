@@ -1,0 +1,28 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}کاتالوگ موسیقی{% endblock %}
+{% block page_heading %}مدیریت کاتالوگ موسیقی{% endblock %}
+{% block content %}
+<div class="page-intro intro-with-action"><div><p>قطعه‌ها، وضعیت انتشار، حقوق نشر و فراداده‌های مورد استفاده در پیشنهاد و جست‌وجوی هوشمند.</p></div><a class="button button-primary" href="{% url 'music_memory_admin:song_create' %}">＋ افزودن قطعه</a></div>
+<form method="get" class="filter-bar music-filter">
+  <input type="search" name="q" value="{{ q }}" placeholder="جست‌وجو در نام قطعه، هنرمند، آلبوم...">
+  <select name="status"><option value="">همه وضعیت‌ها</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <select name="rights"><option value="">همه وضعیت‌های حقوق</option>{% for value,label in rights_choices %}<option value="{{ value }}" {% if rights == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  <button class="button button-secondary" type="submit">اعمال فیلتر</button><a class="button button-ghost" href="{% url 'music_memory_admin:songs' %}">پاک‌کردن</a>
+</form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>قطعه</th><th>سبک‌ها</th><th>انتشار</th><th>حقوق نشر</th><th>حافظه معنایی</th><th>عملیات</th></tr></thead>
+<tbody>
+{% for song in page_obj %}
+<tr>
+<td><strong>{{ song.title }}</strong><span class="table-sub">{% for artist in song.artists.all %}{{ artist.name }}{% if not forloop.last %}، {% endif %}{% empty %}هنرمند نامشخص{% endfor %}{% if song.album %} · {{ song.album.title }}{% endif %}</span></td>
+<td>{% for genre in song.genres.all %}<span class="tag">{{ genre.name }}</span> {% empty %}—{% endfor %}</td>
+<td><span class="status-chip status-{{ song.status }}">{{ song.get_status_display }}</span></td>
+<td>{{ song.get_rights_status_display }}</td>
+<td>{% if song.memory_record %}<span class="status-chip status-{{ song.memory_record.index_status }}">{{ song.memory_record.get_index_status_display }}</span>{% else %}<span class="status-chip status-pending">ایندکس نشده</span>{% endif %}</td>
+<td class="table-actions"><a class="button button-outline button-small" href="{% url 'music_memory_admin:song_edit' song.pk %}">ویرایش</a>
+<form method="post" action="{% url 'music_memory_admin:song_reindex' song.pk %}">{% csrf_token %}<button class="button button-ghost button-small" type="submit">ایندکس مجدد</button></form></td>
+</tr>
+{% empty %}<tr><td colspan="6"><div class="empty-state">قطعه‌ای مطابق این جست‌وجو پیدا نشد.</div></td></tr>{% endfor %}
+</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

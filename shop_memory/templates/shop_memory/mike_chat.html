@@ -11,6 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'shop_memory/mike_chat/mike-chat.css' %}">
+  <link rel="stylesheet" href="{% static 'shop_memory/mike_chat/mike-neon.css' %}">
 </head>
 <body class="mike-page">
   <a class="skip-link" href="#chat-main">رفتن به گفت‌وگو</a>
@@ -39,7 +40,12 @@
       </div>
       <div class="mike-art-wrap">
         <div class="art-spark spark-a">✦</div><div class="art-spark spark-b">★</div>
-        <img src="{% static 'shop_memory/mike_chat/mike-character.webp' %}" alt="مایک، راهنمای فروشگاه PhygaPlanet" class="mike-art" fetchpriority="high">
+        <div class="mike-mood-stage" aria-label="مایک در حالت‌های مختلف">
+          <img src="{% static 'shop_memory/mike_chat/mike-wave.gif' %}" alt="مایک به تو خوشامد می‌گوید" class="mike-art mike-mood-image is-active" data-mike-state-image data-mood="wave" fetchpriority="high">
+          <img src="{% static 'shop_memory/mike_chat/mike-thinking.gif' %}" alt="" class="mike-art mike-mood-image" data-mike-state-image data-mood="thinking" aria-hidden="true">
+          <img src="{% static 'shop_memory/mike_chat/mike-idea.gif' %}" alt="" class="mike-art mike-mood-image" data-mike-state-image data-mood="idea" aria-hidden="true">
+          <img src="{% static 'shop_memory/mike_chat/mike-character.webp' %}" alt="" class="mike-art mike-mood-image" data-mike-state-image data-mood="idle" aria-hidden="true">
+        </div>
         <span class="mike-art-label">MIKE<br><small>THE SHOPKEEPER</small></span>
       </div>
       <div class="intro-stamp" aria-hidden="true">LESS<br><b>BUT</b><br>ENOUGH!</div>
@@ -114,5 +120,6 @@
     <footer class="mike-footer"><span>♛ PhygaPlanet</span><span>ساخته‌شده برای انتخاب‌های بهتر <b>✦</b></span></footer>
   </main>
   <script src="{% static 'shop_memory/mike_chat/mike-chat.js' %}" defer></script>
+  <script src="{% static 'shop_memory/mike_chat/mike-moods.js' %}" defer></script>
 </body>
 </html>

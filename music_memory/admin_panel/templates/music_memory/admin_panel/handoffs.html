@@ -1,0 +1,13 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}ارجاع‌های انسانی{% endblock %}
+{% block page_heading %}صف ارجاع به پشتیبان انسانی{% endblock %}
+{% block content %}
+<div class="page-intro"><p>درخواست‌هایی که DJ Austin به دلیل خارج‌بودن از محدوده، نیاز به بررسی انسانی، حقوق نشر یا مشکل فنی ارجاع داده است.</p></div>
+<form method="get" class="filter-bar music-filter"><input type="search" name="q" value="{{ q }}" placeholder="جست‌وجوی متن درخواست، کاربر یا شناسه"><select name="status"><option value="">همه وضعیت‌ها</option>{% for value,label in status_choices %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><select name="reason"><option value="">همه دلیل‌ها</option>{% for value,label in reason_choices %}<option value="{{ value }}" {% if reason == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="button button-secondary" type="submit">فیلتر</button></form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>درخواست</th><th>کاربر</th><th>دلیل ارجاع</th><th>وضعیت</th><th>مسئول</th><th>تاریخ</th><th>عملیات</th></tr></thead>
+<tbody>{% for item in page_obj %}
+<tr><td><strong>{{ item.user_message|truncatechars:90 }}</strong><span class="table-sub">{{ item.reference_id }}</span></td><td>{{ item.user.username|default:'کاربر مهمان' }}</td><td>{{ item.get_reason_display }}<span class="table-sub">{{ item.classification_reason|truncatechars:65 }}</span></td><td><span class="status-chip status-{{ item.status }}">{{ item.get_status_display }}</span></td><td>{{ item.assigned_to.username|default:'—' }}</td><td>{{ item.created_at|date:'Y/m/d H:i' }}</td><td><a class="button button-outline button-small" href="{% url 'music_memory_admin:handoff_update' item.pk %}">رسیدگی</a></td></tr>
+{% empty %}<tr><td colspan="7"><div class="empty-state">درخواستی برای نمایش وجود ندارد.</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

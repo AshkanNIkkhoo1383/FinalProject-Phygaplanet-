@@ -1,0 +1,13 @@
+{% extends 'music_memory/admin_panel/base.html' %}
+{% block title %}آلبوم‌ها{% endblock %}
+{% block page_heading %}مدیریت آلبوم‌ها{% endblock %}
+{% block content %}
+<div class="page-intro intro-with-action"><p>مدیریت عنوان، کاور، هنرمندان و تاریخ انتشار آلبوم‌ها.</p><a class="button button-primary" href="{% url 'music_memory_admin:album_create' %}">＋ افزودن آلبوم</a></div>
+<form method="get" class="filter-bar music-filter"><input type="search" name="q" value="{{ q }}" placeholder="جست‌وجوی عنوان آلبوم یا هنرمند"><button class="button button-secondary" type="submit">جست‌وجو</button><a class="button button-ghost" href="{% url 'music_memory_admin:albums' %}">پاک‌کردن</a></form>
+<section class="panel table-panel"><div class="table-wrap"><table>
+<thead><tr><th>آلبوم</th><th>هنرمندان</th><th>انتشار</th><th>قطعه‌های منتشرشده</th><th>عملیات</th></tr></thead>
+<tbody>{% for album in page_obj %}
+<tr><td><strong>{{ album.title }}</strong>{% if album.cover %}<span class="table-sub">کاور ثبت شده</span>{% endif %}</td><td>{% for artist in album.artists.all %}<span class="tag">{{ artist.name }}</span> {% empty %}—{% endfor %}</td><td>{{ album.release_date|date:'Y/m/d'|default:'—' }}</td><td>{{ album.published_song_count }}</td><td><div class="row-actions"><a class="button button-outline button-small" href="{% url 'music_memory_admin:album_edit' album.pk %}">ویرایش</a><form method="post" action="{% url 'music_memory_admin:album_delete' album.pk %}" data-confirm="آلبوم حذف شود؟ قطعه‌های وابسته باقی می‌مانند و فقط ارتباط آلبوم خالی می‌شود.">{% csrf_token %}<button class="button button-ghost button-small danger-button" type="submit">حذف</button></form></div></td></tr>
+{% empty %}<tr><td colspan="5"><div class="empty-state">آلبومی ثبت نشده است.</div></td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'music_memory/admin_panel/pagination.html' %}
+{% endblock %}

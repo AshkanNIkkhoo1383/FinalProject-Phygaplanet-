@@ -7,6 +7,8 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from shop.models import Category, Product
+from shop_memory.manager import ShopMemoryManager
+from shop_memory.signals import suspend_product_memory_sync
 
 JSON_FIELDS = {
     "tags",
@@ -99,6 +101,7 @@ class Command(BaseCommand):
 
         created = updated = 0
         seen_skus = set()
+        changed_product_ids = []
 
         try:
             handle = csv_path.open("r", encoding="utf-8-sig", newline="")
@@ -117,6 +120,7 @@ class Command(BaseCommand):
             if not rows:
                 raise CommandError("هیچ ردیفی برای ورود پیدا نشد.")
 
+        with suspend_product_memory_sync():
             for line_number, row in enumerate(rows, start=2):
                 sku = (row.get("sku") or "").strip()
                 if not sku:
@@ -167,10 +171,11 @@ class Command(BaseCommand):
                             category.is_active = True
                             category.save(update_fields=["is_active"])
                         defaults["category"] = category
-                        _, was_created = Product.objects.update_or_create(
+                        product, was_created = Product.objects.update_or_create(
                             sku=sku,
                             defaults=defaults,
                         )
+                        changed_product_ids.append(product.pk)
                         if was_created:
                             created += 1
                         else:
@@ -183,7 +188,22 @@ class Command(BaseCommand):
                 f"اعتبارسنجی موفق بود: {len(rows)} ردیف بررسی شد؛ هیچ داده‌ای در دیتابیس ذخیره نشد."
             ))
         else:
+            sync_result = ShopMemoryManager.sync_products(changed_product_ids)
             self.stdout.write(self.style.SUCCESS(
                 f"ورود داده تمام شد. ایجاد جدید: {created} | به‌روزرسانی: {updated} | مجموع بررسی‌شده: {len(rows)}"
             ))
-            self.stdout.write("اجرای مجدد همین دستور بر اساس SKU داده تکراری نمی‌سازد؛ رکوردهای آزمایشی موجود را به‌روزرسانی می‌کند.")
+            self.stdout.write(
+                "اجرای مجدد همین دستور بر اساس SKU داده تکراری نمی‌سازد؛ رکوردهای آزمایشی موجود را به‌روزرسانی می‌کند."
+            )
+            self.stdout.write(
+                f"همگام‌سازی حافظه محصول: موفق {sync_result['synced']} | ناموفق {sync_result['failed']}"
+            )
+            if sync_result["failed"]:
+                for item in sync_result["errors"][:10]:
+                    self.stderr.write(
+                        f"Product {item['product_id']}: {item['error']}"
+                    )
+                raise CommandError(
+                    "CSV import completed, but some product memories could not be synchronized. "
+                    "Fix the listed records and run the import again to update them."
+                )

@@ -26,7 +26,10 @@ class MusicIndexingService:
     @classmethod
     def _index_song_batch(cls, songs, force=False):
         if not songs:
-            return {"indexed": 0, "skipped": 0, "failed": 0}
+            return {
+                "indexed": 0, "skipped": 0, "failed": 0,
+                "errors": [], "failed_song_ids": [],
+            }
 
         song_ids = [song.pk for song in songs]
         existing = {
@@ -52,7 +55,10 @@ class MusicIndexingService:
             pending.append({"song": song, "document": document, "digest": digest, "memory": memory})
 
         if not pending:
-            return {"indexed": 0, "skipped": skipped, "failed": 0}
+            return {
+                "indexed": 0, "skipped": skipped, "failed": 0,
+                "errors": [], "failed_song_ids": [],
+            }
 
         # Create missing one-to-one memory rows before embedding.
         for item in pending:
@@ -86,7 +92,7 @@ class MusicIndexingService:
 
         try:
             vectors = EmbeddingService.encode_documents([item["document"] for item in pending])
-        except Exception:
+        except Exception as exc:
             failed_at = timezone.now()
             for item in pending:
                 item["memory"].index_status = MusicSongMemory.IndexStatus.FAILED
@@ -94,7 +100,13 @@ class MusicIndexingService:
             MusicSongMemory.objects.bulk_update(
                 [item["memory"] for item in pending], ["index_status", "updated_at"]
             )
-            raise
+            return {
+                "indexed": 0,
+                "skipped": skipped,
+                "failed": len(pending),
+                "failed_song_ids": [item["song"].pk for item in pending],
+                "errors": [f"Song batch: {type(exc).__name__}: {exc}"],
+            }
 
         now = timezone.now()
         memories = []
@@ -132,7 +144,10 @@ class MusicIndexingService:
             ],
             batch_size=max(1, int(getattr(settings, "MUSIC_MEMORY_DB_BATCH_SIZE", 200))),
         )
-        return {"indexed": len(memories), "skipped": skipped, "failed": 0}
+        return {
+            "indexed": len(memories), "skipped": skipped, "failed": 0,
+            "errors": [], "failed_song_ids": [],
+        }
 
     @classmethod
     def index_song(cls, song_or_id, force=False):
@@ -142,18 +157,58 @@ class MusicIndexingService:
 
     @classmethod
     def index_published_songs(cls, force=False, batch_size=None):
-        batch_size = max(
-            1,
-            int(batch_size or getattr(settings, "MUSIC_MEMORY_INDEX_BATCH_SIZE", 32)),
-        )
+        try:
+            batch_size = int(
+                batch_size or getattr(settings, "MUSIC_MEMORY_INDEX_BATCH_SIZE", 32)
+            )
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Music memory batch size must be an integer.") from exc
+        batch_size = max(1, min(batch_size, 128))
         queryset = Song.objects.filter(status=Song.Status.PUBLISHED).select_related(
             "album"
         ).prefetch_related("artists", "genres").order_by("pk")
-        totals = {"indexed": 0, "skipped": 0, "failed": 0}
+        totals = {
+            "indexed": 0,
+            "skipped": 0,
+            "failed": 0,
+            "errors": [],
+            "failed_song_ids": [],
+        }
         for batch in cls._song_batch(queryset, batch_size):
             result = cls._index_song_batch(batch, force=force)
-            for key in totals:
+            for key in ("indexed", "skipped", "failed"):
                 totals[key] += result[key]
+            totals["errors"].extend(result.get("errors", []))
+            totals["failed_song_ids"].extend(result.get("failed_song_ids", []))
+        totals["total"] = totals["indexed"] + totals["skipped"] + totals["failed"]
+        return totals
+
+    @classmethod
+    def index_draft_songs_for_preview(cls, force=False, batch_size=None):
+        """Index draft songs for the staff-only preview catalog."""
+        try:
+            batch_size = int(
+                batch_size or getattr(settings, "MUSIC_MEMORY_INDEX_BATCH_SIZE", 32)
+            )
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Music memory batch size must be an integer.") from exc
+        batch_size = max(1, min(batch_size, 128))
+        queryset = Song.objects.filter(status=Song.Status.DRAFT).select_related(
+            "album"
+        ).prefetch_related("artists", "genres").order_by("pk")
+        totals = {
+            "indexed": 0,
+            "skipped": 0,
+            "failed": 0,
+            "errors": [],
+            "failed_song_ids": [],
+        }
+        for batch in cls._song_batch(queryset, batch_size):
+            result = cls._index_song_batch(batch, force=force)
+            for key in ("indexed", "skipped", "failed"):
+                totals[key] += result[key]
+            totals["errors"].extend(result.get("errors", []))
+            totals["failed_song_ids"].extend(result.get("failed_song_ids", []))
         totals["total"] = totals["indexed"] + totals["skipped"] + totals["failed"]
         return totals
 
@@ -218,10 +273,12 @@ class MusicIndexingService:
         try:
             vectors = EmbeddingService.encode_documents(parts) if parts else []
         except Exception:
-            if existing:
-                # No status field exists on the document itself. Disable stale chunks
-                # so the retriever cannot answer from an outdated document revision.
+            if existing and [item.content for item in existing] != parts:
+                # A changed document must not be answered from stale chunks.
                 document.chunks.all().update(is_embedded=False)
+            # If the text is unchanged, retain its previous vectors for lexical
+            # retrieval. The retriever separately excludes old-model vectors from
+            # dense ranking, so this does not mix incompatible embedding spaces.
             raise
         replacement = [
             MusicKnowledgeChunk(

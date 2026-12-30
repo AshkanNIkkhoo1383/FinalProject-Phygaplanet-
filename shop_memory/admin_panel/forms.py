@@ -1,10 +1,14 @@
 from django import forms
+from django.db.models import Q
 from django.contrib.auth import get_user_model
 
+from shop.models import Product
 from shop_memory.models import (
     KnowledgeDocument,
     HumanHandoffRequest,
     LLMConfiguration,
+    ProductMemory,
+    RequestedProduct,
 )
 
 
@@ -97,4 +101,80 @@ class LLMConfigurationForm(forms.ModelForm):
         api_key_env = cleaned.get("api_key_env")
         if provider == LLMConfiguration.Provider.OPENAI_COMPATIBLE and not api_key_env:
             self.add_error("api_key_env", "برای API باید نام متغیر محیطی کلید را وارد کنی.")
+        return cleaned
+
+
+class ProductMemoryAdminForm(forms.ModelForm):
+    """Allow staff to tune memory importance without editing generated vectors."""
+
+    class Meta:
+        model = ProductMemory
+        fields = ["admin_importance", "is_protected"]
+        labels = {
+            "admin_importance": "اهمیت حافظه (۱ تا ۵)",
+            "is_protected": "حفاظت از حافظه در پاک‌سازی خودکار",
+        }
+        help_texts = {
+            "admin_importance": "اهمیت بیشتر، امتیاز و سطح حافظه را افزایش می‌دهد.",
+            "is_protected": "حافظه‌های محافظت‌شده از پاک‌سازی کم‌اهمیت‌ها کنار گذاشته می‌شوند.",
+        }
+        widgets = {
+            "admin_importance": forms.NumberInput(attrs={"min": 1, "max": 5, "step": 1}),
+            "is_protected": forms.CheckboxInput(),
+        }
+
+
+class RequestedProductAdminForm(forms.ModelForm):
+    """Resolve a requested item and optionally link it to a published product."""
+
+    class Meta:
+        model = RequestedProduct
+        fields = [
+            "resolution_status",
+            "matched_product",
+            "admin_importance",
+            "is_protected",
+        ]
+        labels = {
+            "resolution_status": "وضعیت درخواست",
+            "matched_product": "محصول مرتبط در فروشگاه",
+            "admin_importance": "اهمیت مدیریتی (۱ تا ۵)",
+            "is_protected": "حفاظت از این درخواست",
+        }
+        help_texts = {
+            "matched_product": "فقط محصولات منتشرشده قابل انتخاب هستند.",
+            "is_protected": "از حذف این درخواست در پاک‌سازی کم‌اهمیت‌ها جلوگیری می‌کند.",
+        }
+        widgets = {
+            "matched_product": forms.Select(),
+            "is_protected": forms.CheckboxInput(),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        products = Product.objects.filter(status="published")
+        if self.instance and self.instance.matched_product_id:
+            products = Product.objects.filter(
+                Q(status="published") | Q(pk=self.instance.matched_product_id)
+            )
+        self.fields["matched_product"].queryset = products.order_by("name")
+        self.fields["matched_product"].required = False
+
+    def clean(self):
+        cleaned = super().clean()
+        status = cleaned.get("resolution_status")
+        matched_product = cleaned.get("matched_product")
+        if status == RequestedProduct.ResolutionStatus.ADDED and matched_product is None:
+            self.add_error(
+                "matched_product",
+                "برای ثبت وضعیت «اضافه‌شده به فروشگاه»، یک محصول منتشرشده انتخاب کن.",
+            )
+        elif (
+            status == RequestedProduct.ResolutionStatus.ADDED
+            and matched_product.status != "published"
+        ):
+            self.add_error(
+                "matched_product",
+                "محصول مرتبط باید منتشرشده باشد تا درخواست به وضعیت اضافه‌شده تغییر کند.",
+            )
         return cleaned

@@ -25,7 +25,8 @@
 
   const MAX_MESSAGE_LENGTH = 2000;
   const MAX_PRODUCTS = 3;
-  const REQUEST_TIMEOUT_MS = 60000;
+  // Scope classification and answer generation may each consume the 300-second server timeout.
+  const REQUEST_TIMEOUT_MS = 610000;
   let isSending = false;
   let isClearing = false;
   let activeController = null;
@@ -241,6 +242,9 @@
       } else if (data.status === "human_handoff") {
         clearRecommendations();
         setStatus("درخواستت برای بررسی به پشتیبانی انسانی ارجاع شد.", "info");
+      } else if (data.status === "no_results") {
+        clearRecommendations();
+        setStatus("محصول یا راهنمای مرتبطی در فروشگاه پیدا نشد.", "info");
       } else {
         setStatus("");
         renderProducts(data.products || []);

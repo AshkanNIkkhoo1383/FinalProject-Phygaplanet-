@@ -75,8 +75,42 @@ def _safe_limit(value, default=5, maximum=50):
 class MusicRecommendationService:
     """Explainable profile/context recommender; it does not infer psychology."""
 
+    @staticmethod
+    def _listening_queryset(user=None, session_key=""):
+        """Return meaningful play events owned by this user or anonymous session."""
+        queryset = MusicInteraction.objects.filter(
+            event=MusicInteraction.Event.PLAY,
+            listened_seconds__gte=30,
+            song__status=Song.Status.PUBLISHED,
+        )
+        if user is not None and getattr(user, "is_authenticated", False):
+            owner_filter = Q(user=user)
+            if session_key:
+                owner_filter |= Q(user__isnull=True, session_key=session_key)
+            return queryset.filter(owner_filter)
+        if session_key:
+            return queryset.filter(user__isnull=True, session_key=session_key)
+        return queryset.none()
+
     @classmethod
-    def recommend(cls, user=None, query="", limit=5, mood_context=None, exclude_ids=None):
+    def has_personalization_signal(cls, user=None, session_key=""):
+        """Check whether recommendations can use profile, listening or favorite data."""
+        if cls._listening_queryset(user, session_key).exists():
+            return True
+        return bool(
+            user is not None
+            and getattr(user, "is_authenticated", False)
+            and FavoriteSong.objects.filter(
+                user=user,
+                song__status=Song.Status.PUBLISHED,
+            ).exists()
+        )
+
+    @classmethod
+    def recommend(
+        cls, user=None, query="", limit=5, mood_context=None, exclude_ids=None,
+        session_key="",
+    ):
         limit = _safe_limit(limit)
         context = mood_context if mood_context is not None else MoodContextParser.parse(query)
         profile = None
@@ -127,24 +161,32 @@ class MusicRecommendationService:
         )
 
         history_genres = Counter()
+        played = (
+            cls._listening_queryset(user, session_key)
+            .select_related("song")
+            .prefetch_related("song__genres")
+            .order_by("-created_at")[:80]
+        )
+        now = timezone.now()
+        for item in played:
+            age_days = max((now - item.created_at).total_seconds() / 86400, 0)
+            recency_weight = 1.0 / (1.0 + age_days / 45.0)
+            duration_weight = min(max(item.listened_seconds / 30.0, 0.25), 3.0)
+            weight = recency_weight * duration_weight
+            for genre in item.song.genres.all():
+                history_genres[_norm(genre.name)] += weight
+
         if user is not None and getattr(user, "is_authenticated", False):
-            played = (
-                MusicInteraction.objects.filter(
-                    user=user,
-                    event=MusicInteraction.Event.PLAY,
-                    listened_seconds__gte=30,
-                )
+            favorites = (
+                FavoriteSong.objects.filter(user=user, song__status=Song.Status.PUBLISHED)
                 .select_related("song")
                 .prefetch_related("song__genres")
                 .order_by("-created_at")[:80]
             )
-            now = timezone.now()
-            for item in played:
-                age_days = max((now - item.created_at).total_seconds() / 86400, 0)
-                recency_weight = 1.0 / (1.0 + age_days / 45.0)
-                duration_weight = min(max(item.listened_seconds / 30.0, 0.25), 3.0)
-                weight = recency_weight * duration_weight
-                for genre in item.song.genres.all():
+            for favorite in favorites:
+                age_days = max((now - favorite.created_at).total_seconds() / 86400, 0)
+                weight = 1.5 / (1.0 + age_days / 90.0)
+                for genre in favorite.song.genres.all():
                     history_genres[_norm(genre.name)] += weight
 
         ranked = []
